@@ -23,6 +23,7 @@ import { sendRun, setTactic } from '../../rules/brawl/team.js';
 import { heroScale, wantsCut, cutSetPiece } from '../../rules/brawl/hero.js';
 import { byId, CLUBS, matchKit } from '../../rules/teams.js';
 import { readSetup, showSetup } from './setup.js';
+import { poseTackle, tackleDrop } from '../brawl/tackle.js';
 
 const $ = id => document.getElementById(id);
 const S = readSetup();
@@ -256,12 +257,12 @@ async function boot() {
   canvas.addEventListener('click', () => { if (started && !renderer.xr.isPresenting) controls.desk.lock(); });
 
   // ---- the frame ----
-  let t = 0, draw = true;
+  let t = 0, draw = true, drop = 0;
   const loop = startLoop(renderer, (dt) => {
     t += dt;
     const raw = controls.read();
     if (raw.vr) rig.rotation.y -= raw.turn * 2.4 * dt;
-    else { controls.desk.yaw -= raw.turn * 2.2 * dt; camera.position.set(0, 1.72, 0); camera.rotation.set(controls.desk.pitch, controls.desk.yaw, 0); }
+    else { controls.desk.yaw -= raw.turn * 2.2 * dt; camera.position.set(0, 1.72 - drop, 0); camera.rotation.set(controls.desk.pitch, controls.desk.yaw, 0); }
     if (raw.skip || (!raw.vr && controls.desk.keys.KeyN && !ringKey.was)) showGuide = !showGuide;
     ringKey.was = !!controls.desk.keys.KeyN;
 
@@ -281,7 +282,7 @@ async function boot() {
     // the rig under your player's head (the headset's own offset in the room taken out)
     const c = Math.cos(rig.rotation.y), s = Math.sin(rig.rotation.y);
     const hx = raw.vr ? camera.position.x * c + camera.position.z * s : 0, hz = raw.vr ? -camera.position.x * s + camera.position.z * c : 0;
-    rig.position.set(youP.x - hx, 0, youP.z - hz);
+    rig.position.set(youP.x - hx, raw.vr ? -drop : 0, youP.z - hz);
 
     view.update(dt * speed, t);        // (animation at the sim's pace, fast-forward included)
     you.root.visible = you.shadow.visible = false;
@@ -291,6 +292,9 @@ async function boot() {
     feet.root.rotation.y = sp > 0.5 ? Math.atan2(youP.vx, youP.vz) : Math.atan2(look.x, look.z);
     feet.root.visible = feet.shadow.visible = youP.state === 'up' || youP.state === 'getup';
     animate(feet, youP, dt * speed, t, false, false, w.ball, w.owner === w.fixed && !youP.holding);
+    // your tackle: your boot goes out to the ball; a slide takes you down to the grass and back (game/brawl/tackle.js)
+    if (youP.lunge || feet.tk) { feet.root.rotation.y = Math.atan2(youP.fx, youP.fz); poseTackle(feet, youP, dt * speed, w.ball, true); }
+    drop = tackleDrop(feet);
 
     const g = guideSpot(w);
     guide.visible = showGuide && !!g && w.phase === 'play' && Math.hypot(g.x - youP.x, g.z - youP.z) > 2.5;

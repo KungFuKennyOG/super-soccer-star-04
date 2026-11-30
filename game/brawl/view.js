@@ -14,6 +14,7 @@ import { startRagdoll, stepRagdoll, poseRagdoll } from './ragdoll.js';
 import { startGetUp, poseGetUp } from './getup.js';
 import { THROW, poseThrowIn, throwInBall } from './throwin.js';
 import { poseRefSignal, cardTransform } from './refpose.js';
+import { poseTackle } from './tackle.js';
 
 const seedOf = id => [...id].reduce((a, c) => a + c.charCodeAt(0), 0);
 
@@ -118,6 +119,8 @@ export function createView(scene, w, models, refModel = null, fx = null) {
           m.bone.upperArmL.rotation.z -= 0.5 * k; m.bone.upperArmR.rotation.z += 0.5 * k;
         }
         throwIn(m, p, dt);
+        // going in for the ball: the reaching leg, or down into a slide (game/brawl/tackle.js)
+        if (p.lunge || m.tk) poseTackle(m, p, dt, w.ball);
       }
       if (refModel && w.ref && refModel.rag) {
         // flattened (rules/brawl/chaos.js): a ragdoll like anyone else
