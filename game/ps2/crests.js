@@ -6,7 +6,7 @@
 const GOLD = '#e8b530', INK = '#15161a', W = '#ffffff';
 
 // shape: shield | arch | round | diamond | hex | pennant | banner.  field: solid | halves | diag | quarters | base |
-// band | hoops | chevrons, in colours a (and b).  edge: the border.  emblem, in `ink`.
+// band | stripes | hoops | chevrons, in colours a (and b).  edge: the border.  emblem, in `ink`.
 export const CRESTS = {
   MAD: { shape: 'diamond', field: 'solid', a: W, edge: '#2b2f6b', emblem: 'sun', ink: '#d9a92e' },
   BAR: { shape: 'hex', field: 'diag', a: '#1d3f94', b: '#9a1c3c', edge: GOLD, emblem: 'compass', ink: GOLD },
@@ -16,13 +16,13 @@ export const CRESTS = {
   LIV: { shape: 'arch', field: 'solid', a: '#c8102e', edge: W, emblem: 'anchor', ink: W },
   LDR: { shape: 'round', field: 'base', a: '#db0007', b: W, edge: '#7c0004', emblem: 'bridge', ink: W },
   LDB: { shape: 'diamond', field: 'solid', a: '#034694', edge: W, emblem: 'waves', ink: W },
-  TUR: { shape: 'arch', field: 'base', a: INK, b: W, edge: GOLD, emblem: 'spire', ink: GOLD },
+  TUR: { shape: 'arch', field: 'stripes', a: W, b: INK, edge: GOLD, emblem: 'spire', ink: GOLD },
   MBB: { shape: 'pennant', field: 'halves', a: '#0a3ea0', b: INK, edge: GOLD, emblem: 'tower', ink: GOLD },
   DOR: { shape: 'hex', field: 'solid', a: '#fde100', edge: INK, emblem: 'tools', ink: INK },
   PAR: { shape: 'shield', field: 'band', a: '#0b2a5b', b: '#d2122e', edge: W, emblem: 'gate', ink: W },
   AMS: { shape: 'diamond', field: 'band', a: W, b: '#d2122e', edge: '#d2122e', emblem: 'sails', ink: INK },
   PRT: { shape: 'arch', field: 'halves', a: '#1f3e93', b: W, edge: GOLD, emblem: 'boat', ink: GOLD },
-  LIS: { shape: 'hex', field: 'solid', a: '#c8102e', edge: W, emblem: 'sunrise', ink: W },
+  LIS: { shape: 'hex', field: 'solid', a: '#c8102e', edge: W, emblem: 'tram', ink: W },
   GLA: { shape: 'round', field: 'hoops', a: '#0a7a3c', b: W, edge: '#0a7a3c', emblem: 'ball', ink: W },
   IST: { shape: 'pennant', field: 'halves', a: '#f6b81a', b: '#b5121b', edge: '#7a0c12', emblem: 'dome', ink: W },
 };
@@ -49,6 +49,7 @@ function field(c, d) {
   else if (d.field === 'quarters') { c.fillRect(0, 0, 0.5, 0.5); c.fillRect(-0.5, 0.5, 0.5, 0.5); }
   else if (d.field === 'base') c.fillRect(-0.5, 0.68, 1, 0.4);
   else if (d.field === 'band') c.fillRect(-0.1, 0, 0.2, 1);
+  else if (d.field === 'stripes') for (let i = 0; i < 4; i++) c.fillRect(-0.41 + (i * 2 + 0.5) * 0.82 / 7.5, 0, 0.82 / 7.5, 1);
   else if (d.field === 'hoops') for (let i = 0; i < 4; i++) c.fillRect(-0.5, 0.125 + i * 0.25, 1, 0.125);
   else if (d.field === 'chevrons') for (let i = 0; i < 4; i++) { const y = 0.34 + i * 0.26; c.beginPath(); c.moveTo(-0.5, y + 0.3); c.lineTo(0, y); c.lineTo(0.5, y + 0.3); c.lineTo(0.5, y + 0.43); c.lineTo(0, y + 0.13); c.lineTo(-0.5, y + 0.43); c.closePath(); c.fill(); }
 }
@@ -59,6 +60,12 @@ const stroke = (c, w, fn) => { c.lineWidth = w; c.lineCap = c.lineJoin = 'round'
 // Each emblem is drawn about (0, 0.5), about 0.4 across, in the current fill and stroke colour.
 const EMBLEMS = {
   star: c => starAt(c, 0, 0.2, 0.15),
+  // a city tram from the front: the pole, the roof, two windows, a lamp, the bumper
+  tram: c => { const keep = c.fillStyle; stroke(c, 0.03, () => { c.moveTo(0, 0.3); c.lineTo(0.1, 0.17); c.moveTo(-0.2, 0.17); c.lineTo(0.2, 0.17); });
+    c.beginPath(); c.moveTo(-0.17, 0.72); c.lineTo(-0.17, 0.36); c.quadraticCurveTo(-0.17, 0.28, -0.09, 0.28); c.lineTo(0.09, 0.28); c.quadraticCurveTo(0.17, 0.28, 0.17, 0.36); c.lineTo(0.17, 0.72); c.closePath(); c.fill();
+    c.fillRect(-0.21, 0.69, 0.42, 0.045); c.fillRect(-0.13, 0.735, 0.07, 0.04); c.fillRect(0.06, 0.735, 0.07, 0.04);
+    c.fillStyle = 'rgba(16,17,22,0.85)'; c.fillRect(-0.135, 0.35, 0.12, 0.15); c.fillRect(0.015, 0.35, 0.12, 0.15); c.fillRect(-0.135, 0.54, 0.27, 0.025); c.beginPath(); c.arc(0, 0.63, 0.035, 0, 7); c.fill();
+    c.fillStyle = keep; },
   // a football: a dark rim, a pentagon in the middle, seams out to the edge
   ball: c => { const keep = c.fillStyle; c.fillStyle = INK; c.beginPath(); c.arc(0, 0.5, 0.235, 0, 7); c.fill(); c.fillStyle = keep; c.beginPath(); c.arc(0, 0.5, 0.2, 0, 7); c.fill();
     c.fillStyle = c.strokeStyle = INK; const P = i => { const a = -Math.PI / 2 + i * Math.PI * 0.4; return [Math.cos(a), Math.sin(a)]; };
