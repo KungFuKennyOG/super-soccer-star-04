@@ -18,7 +18,7 @@ let server, browser, threeSource = null;
 before(async () => {
   await mkdir(OUT, { recursive: true });
   server = await startServer(0);
-  browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+  browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext();
   try { if ((await ctx.request.get(THREE_URL, { timeout: 8000 })).ok()) threeSource = 'cdn'; } catch {}
   await ctx.close();

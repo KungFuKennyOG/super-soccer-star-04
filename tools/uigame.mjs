@@ -12,7 +12,7 @@ const LOCAL_THREE = fileURLToPath(new URL('../node_modules/three/build/three.mod
 const out = process.argv[2] || 'out/uigame';
 await mkdir(out, { recursive: true });
 const server = await startServer(+(process.env.PORT || 8125));
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 let page;
 async function fresh() {
   if (page) await page.close();

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GOAL } from '../rules/tuning.js';
 import { ps1 } from './ps1.js';
-import { uiPlane, uiMat } from './ps2/ui.js';
+import { uiPlane, uiMat, back } from './ps2/ui.js';
 import { ringTex, groundTex, reticleTex, buildPower, COLORS } from './ps2/markers.js';
 import { BW, BH, paintBug, SW, SH, paintBoard, NW, NH, paintBanner, TW, TH, paintTag, RW, RH, RMAP, paintRadar } from './ps2/hudpaint.js';
 
@@ -30,7 +30,7 @@ export function buildHud(scene, camera) {
   bug.m.renderOrder = 26; bug.m.position.set(-0.33, 0.25, -0.72); bug.m.rotation.set(0.3, 0.38, 0, 'YXZ'); bug.m.visible = false;
   camera.add(bug.m);
   bug.c.className = 'bug';
-  let sbKey = '', bugKey = '';
+  let sbKey = '', bugKey = '', bugT = 9, bugFlash = false;
   // score: 'MAD 1-2 BAR' in a cup match (shown instead of the goal count), or ''.
   // teams: { home, away, us, them, show, vr } for the bug (us / them only in a cup match)
   function scoreboard(goals, clock, points, flash, score = '', teams = null) {
@@ -42,7 +42,8 @@ export function buildHud(scene, camera) {
     if (!teams || !teams.show) return;
     const k2 = `${teams.home.id}|${teams.away.id}|${teams.us}|${teams.them}|${goals}|${points}|${clock}|${flash}`;
     if (k2 === bugKey) return;
-    bugKey = k2;
+    if (flash && !bugFlash) bugT = 0;                    // your goal: the bug jumps
+    bugFlash = !!flash; bugKey = k2;
     paintBug(bug.ctx, { ...teams, goals, points, clock, flash });
     bug.t.needsUpdate = true;
   }
@@ -94,7 +95,8 @@ export function buildHud(scene, camera) {
     update(dt, { pass, aim, charge, over, mate, lob }) {
       camera.getWorldPosition(headPos); camera.getWorldDirection(headDir);
       // banner pops in, then holds level in front of the face
-      bnT += dt;
+      bnT += dt; bugT += dt;
+      bug.m.scale.setScalar(1 + 0.22 * Math.max(0, 1 - bugT / 0.45) * Math.abs(Math.cos(bugT * 14)));
       if (bn.m.visible) {
         const yaw = Math.atan2(headDir.x, headDir.z);
         bnYaw = bnYaw === null || bnT < dt * 2 ? yaw : lerpAngle(bnYaw, yaw, Math.min(1, dt * 4));
@@ -102,8 +104,9 @@ export function buildHud(scene, camera) {
         const lift = 3 * Math.tan(Math.max(-0.35, Math.min(0.12, Math.asin(headDir.y)))) + 0.3;
         bn.m.position.set(headPos.x + Math.sin(bnYaw) * 3, headPos.y + lift, headPos.z + Math.cos(bnYaw) * 3);
         bn.m.lookAt(headPos.x, headPos.y + lift, headPos.z);
-        const pop = Math.min(1, bnT / 0.12);
-        bn.m.scale.setScalar(pop * (1 + 0.15 * Math.max(0, 1 - bnT / 0.3)));
+        // it wipes open from the middle with a small overshoot, and folds shut at the end
+        const inK = back(bnT / 0.22), outK = Math.min(1, Math.max(0, (bnLife - bnT) / 0.14));
+        bn.m.scale.set(Math.max(0.01, inK), Math.max(0.01, (0.6 + 0.4 * Math.min(1, bnT / 0.1)) * outK), 1);
         if (bnT > bnLife) bn.m.visible = false;
       } else bnYaw = null;
 

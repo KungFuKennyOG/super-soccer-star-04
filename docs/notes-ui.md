@@ -1,4 +1,64 @@
-# Notes: the '04 menus and HUD (branch `ui`)
+# Notes: the '04 menus and HUD
+
+## Third pass (30 Nov 2026, branch `ui-live`): life, and built for the headset
+
+Kenny on the second pass (below): it looks like the reference but it's boring: too static, too dark and flat, dull
+layout, no personality. He picked "keep the '04 bones, add far more life", for everything. Then, part-way: VR is
+the main UI, so make it a VR UI. `rules/` is untouched; screens, options and flow are as they were.
+
+**The menus are a space, not a screen** (`game/menus.js`):
+- One canvas is still painted per screen, but it's shown as three glass panels curved round you (2.5 m away,
+  about 53 degrees across): the title bar above, leaning in; the screen in front; hints, status line and a
+  scrolling tips ticker on a console tipped up to you below.
+- Nothing is behind the middle panel. You're standing in the stadium, so the picture of one is gone from the game
+  (the browser's title page still uses it).
+- Things stand beside the panels: a life-size player in your kit on the turntable to the right on every screen,
+  and the cup on its plinth to the left on the cup modes (it appears as the pick lands on World Cup or Champions Cup).
+- Look at a row to put the pick on it (mode select and settings), with a small gold ring where you're looking.
+  The stick still works: your look only moves the pick as it arrives on a row. A / X picks, as before.
+- Motion: the title drops in and the console rises when a screen opens, rows arrive one after another, the pick
+  glides between rows, the mode card slides in when the pick changes, the clubs' strip slides, bracket rounds
+  arrive outside in, full-time lines arrive one at a time and the points count up. The canvas is repainted every
+  other frame only while something is moving (about half a second), then once.
+- Sound: a tick as the pick moves, two notes to pick, one down to go back (`uimove`, `uiok`, `uiback` in `audio.js`).
+
+**The look** (`game/ps2/uikit.js` base, `ui.js` rows and bands, `uichips.js` chips, shirts, icons):
+- The accent is your team's colour (`setAccent(kit)`: the first of the kit's colours that is a colour; white and
+  black kits fall to their trim, then to the brand maroon; yellow and sky blue get near-black type). Browsing
+  clubs or nations recolours the whole screen as you go.
+- Bars lean (`slant`, `blade`). Gold is the second colour. Fills are still flat: no gloss, no glow, no italics.
+- The picked row stands 10 px proud of the stack with a shadow. Modes have line icons.
+- Mode select: the list on the left, a card for the picked mode on the right (what it is, three numbers: your
+  best score, the clock, and so on).
+- Settings: a row of pips under each value shows where it sits among its choices; the locker shows the ball and
+  boots you've picked.
+- Clubs: the shield big, strength in stars, both kits as shirts, every club's shield along the foot with yours
+  in the middle.
+- Group table: the two qualifying places marked gold, points in gold, the next match on its own card.
+- HUD (`hudpaint.js`): the bug has each team's name on its own shirt colour, the score on black with a gold foot,
+  a gold GOAL! and a jump when you score; banners are leaning bars that wipe open and fold shut; your goals are in
+  your colour.
+- Title page (`index.html`): same language, rows slide in, the picture drifts, a tips ticker runs.
+
+**Numbers** (headless software rendering, so no fps):
+- Menu paints 2 to 10 ms as before; while moving that is every other frame for about 0.5 s.
+- New draw calls on a menu: 3 panels (was 1) + ticker + the cup and plinth (6) on cup screens. No extra render
+  target: the backdrop render and its 2 MB readback are gone from the game.
+- The player on the turntable is built when a menu opens with a new team (as on team select before).
+
+**Not seen in a headset.** Check: is 2.5 m / 53 degrees the right size, is the console readable when you glance
+down, does look-to-pick feel right or twitchy, any hitch when the cup or a player first appears, fps on the hub
+with the cup (it's the ceremony's cup: reflective).
+
+**Not done:** look-to-pick on the world map, clubs and the bracket; the subtitle can sit over the console for a
+few seconds after full time; the celebration picker, trophy card and replay tag only took the new colours.
+
+Pictures: `docs/ui-shots/game-*.jpg` (the game in a browser window) and `flat-*.png` (canvases alone, over the
+still picture). Remake: `CHROME=/usr/bin/google-chrome node tools/uigame.mjs dir` and `node tools/uishots.mjs dir`.
+
+---
+
+## Second pass (branch `ui`): the '04 reference. Superseded where the third pass says so
 
 Second pass. Kenny on the first (glossy blue bars, amber glow, condensed italic type): "that's ugly as hell". His
 reference is the front-end menu of a 2003-04 console football game. Everything was restyled to that language, taken
