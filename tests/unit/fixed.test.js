@@ -5,20 +5,26 @@ import assert from 'node:assert/strict';
 import { createBrawl, dirOf } from '../../rules/brawl/world.js';
 import { stepBrawl } from '../../rules/brawl/sim.js';
 import { startSetPiece } from '../../rules/brawl/setpiece.js';
-import { POSITIONS, FIXED, guideSpot, fixPlayer, positionOf } from '../../rules/brawl/fixed.js';
+import { FIXED, guideSpot, fixPlayer, positionOf, positionsFor } from '../../rules/brawl/fixed.js';
+import { FORMATION_KEYS } from '../../rules/brawl/formations.js';
 import { rng } from '../../rules/looks.js';
 
 const toPlay = w => { let i = 0; while (w.phase !== 'play' && i++ < 600) stepBrawl(w, {}, 1 / 60); };
 
-test('every outfield slot is a position you can pick; the keeper falls back to a striker', () => {
-  for (const p of POSITIONS.filter(Boolean)) {
-    const w = createBrawl({ n: 11, fixed: p.slot });
-    assert.equal(w.fixed, `h${p.slot}`);
-    assert.equal(w.byId[w.fixed].line === 'gk', false);
+test('every outfield slot of every formation is a position you can pick; the keeper falls back to a striker', () => {
+  for (const key of FORMATION_KEYS) {
+    const ps = positionsFor(key);
+    assert.equal(ps.length, 10, key);
+    assert.equal(new Set(ps.map(p => p.code)).size, 10, `${key}: codes all different (${ps.map(p => p.code)})`);
+    for (const p of ps) {
+      const w = createBrawl({ n: 11, fixed: p.slot, formations: { home: key } });
+      assert.equal(w.fixed, `h${p.slot}`);
+      assert.equal(w.byId[w.fixed].pos, p.role);
+    }
   }
   const w = createBrawl({ n: 11, fixed: 0 });
-  assert.equal(w.fixed, 'h9');
-  assert.equal(positionOf(99).code, 'LS');
+  assert.equal(w.byId[w.fixed].pos, 'st');
+  assert.equal(positionOf('4-4-2', 99).role, 'st');
   const six = createBrawl({ n: 6 });
   fixPlayer(six, 20);
   assert.equal(six.fixed, 'h5');

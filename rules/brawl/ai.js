@@ -6,33 +6,17 @@ import { BRAIN, RUN, HIT, FOUL, CHAOS } from './tuning.js';
 import { spendOnSuper } from './chaos.js';
 import { inBox } from './fouls.js';
 import { offsideLine } from './offside.js';
-import { dirOf, shapeSpot } from './world.js';
+import { dirOf } from './world.js';
+import { shapeSpot, roleOf, tactics } from './shape.js';
 import { bestPass, passTo, shoot, shotChance } from './kicks.js';
 import { startLunge, isUp } from './hits.js';
 import { answerCall } from './fixed.js';
+import { planTeam, offBall, onBall, runSpeed } from './team.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-// Who chases what this step: per side, the men nearest the ball (or the carrier). Kept on w.brain.
-export function plan(w) {
-  const b = w.ball, car = w.owner ? w.byId[w.owner] : null, jobs = {};
-  for (const team of ['home', 'away']) {
-    const men = w.players.filter(p => p.team === team && p.line !== 'gk' && isUp(p));
-    const at = car ? car : { x: b.x + b.vx * 0.35, z: b.z + b.vz * 0.35 };
-    men.sort((a, c) => dist(a, at) - dist(c, at));
-    if (!car) {
-      // a pass on its way: its man goes for it, and the nearest of the other side
-      const to = w.pass && w.byId[w.pass.to];
-      jobs[team] = to && to.team === team ? [to.id] : men.slice(0, 1).map(p => p.id);
-    } else if (car.team !== team) {
-      // one man presses; a second joins once the ball is in our half (always, in the brawl)
-      const inOurHalf = car.z * dirOf(w, car.team) > 0;
-      jobs[team] = men.slice(0, w.brawl || inOurHalf ? BRAIN.press : 1).map(p => p.id);
-    }
-    else jobs[team] = [];
-  }
-  w.brain.jobs = jobs;
-}
+// Who chases what this step, who marks whom, who covers for you: rules/brawl/team.js.
+export const plan = (w, dt = 1 / 60) => planTeam(w, dt);
 
 // What p wants to do this step: { x, z } a velocity (m/s), plus actions done straight on the world.
 export function think(w, p, dt, ev, rnd = Math.random) {
@@ -62,9 +46,12 @@ export function think(w, p, dt, ev, rnd = Math.random) {
     const v = w.players.find(o => o.team !== p.team && isUp(o) && o.line !== 'gk' && dist(o, p) < 1.8);
     if (v) { startLunge(p, { x: v.x - p.x, z: v.z - p.z }, rnd() < 0.3); ev.push({ type: 'cheap', id: p.id, on: v.id }); return { x: p.vx, z: p.vz }; }
   }
+  // a run he's been sent on, a one-two, covering for you, marking, an overlap (rules/brawl/team.js)
+  const ob = offBall(w, p);
+  if (ob) return toward(p, ob, runSpeed(dist(p, ob), ob.sprint), ob.sprint);
   // in shape; a forward on his side's ball makes a run beyond the last man
   let s = shapeSpot(w, p);
-  if (car && car.team === p.team && p.line === 'fwd') s = { x: s.x, z: s.z + dir * 6 };
+  if (car && car.team === p.team && roleOf(p).run) s = { x: s.x, z: s.z + dir * 6 };
   // stay onside: never further up than the second-last man of theirs (or the ball)
   if (car && car.team === p.team) { const line = offsideLine(w, p.team) - 0.6; if (s.z * dir > line && s.z * dir > 0) s = { x: s.x, z: line * dir }; }
   return toward(p, s, dist(p, s) > 8 ? RUN.run : RUN.jog, false);
@@ -89,17 +76,22 @@ function carry(w, p, dt, ev, rnd) {
       shoot(w, p, sup ? 1 : 0.45 + rnd() * 0.55, aim, ev, 0, undefined, sup);
       return { x: p.vx, z: p.vz };
     }
+    // a cross, a one-two, a runner, a direct ball (rules/brawl/team.js)
+    if (!w.brawl && onBall(w, p, ev, rnd, near < BRAIN.pressured)) return { x: p.vx, z: p.vz };
+    const T = tactics(w, p.team), patient = Math.max(0, -T.tempo);
     if (near < BRAIN.pressured) {
       const r = rnd();
-      if (r < 0.55) { const q = bestPass(w, p); if (q && (q.z - p.z) * dir > -4) { passTo(w, p, q, ev); return { x: p.vx, z: p.vz }; } }
+      if (r < 0.55 + 0.2 * patient) { const q = bestPass(w, p); if (q && (q.z - p.z) * dir > -4 - 8 * patient) { give(w, p, q, ev, rnd); return { x: p.vx, z: p.vz }; } }
       if (r > 0.85) p.barge = true;              // straight through him
-    } else if (rnd() < BRAIN.passLook * BRAIN.think) {
+    } else if (rnd() < BRAIN.passLook * BRAIN.think * (1 + 0.5 * T.tempo)) {
       const q = bestPass(w, p);
-      if (q && (q.z - p.z) * dir > 9 && (gz - q.z) * dir > 8) { passTo(w, p, q, ev); return { x: p.vx, z: p.vz }; }
+      if (q && (q.z - p.z) * dir > 9 - 3 * T.tempo && (gz - q.z) * dir > 8) { give(w, p, q, ev, rnd); return { x: p.vx, z: p.vz }; }
     }
   }
-  // dribble at goal, bending away from the nearest man in front
-  let tx = 0 - p.x * 0.3, tz = gz - p.z;
+  // dribble at goal, bending away from the nearest man in front; a wide man out wide goes down the line to
+  // cross it (rules/brawl/team.js onBall)
+  const wideMan = roleOf(p).wide > 1.1 && Math.abs(p.x) > w.W * 0.4 && (gz - p.z) * dir > 10;
+  let tx = wideMan ? Math.sign(p.x) * (w.W - 4) - p.x : 0 - p.x * 0.3, tz = gz - p.z;
   const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
   for (const o of foes) {
     const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz);
@@ -110,6 +102,12 @@ function carry(w, p, dt, ev, rnd) {
   const m = Math.hypot(tx, tz) || 1, sprint = near > 2.5;
   const sp = sprint ? RUN.dribbleSprint : RUN.dribble;
   return { x: tx / m * sp, z: tz / m * sp, sprint };
+}
+
+// A pass, and half the time he goes for the return (a one-two: rules/brawl/team.js).
+function give(w, p, q, ev, rnd) {
+  passTo(w, p, q, ev);
+  if (!w.brawl && rnd() < 0.5) w.give = { from: p.id, to: q.id, t: 0 };
 }
 
 // A velocity toward t, easing in as he arrives.

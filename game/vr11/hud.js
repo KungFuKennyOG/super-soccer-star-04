@@ -13,7 +13,7 @@ function plane(w, h, cw, ch, x, y, z) {
   return { m, ctx: c.getContext('2d'), tex, key: '' };
 }
 
-export function createHud(camera, home, away, posLabel) {
+export function createHud(camera, home, away) {
   const g = new THREE.Group(); camera.add(g);
   const D = -1.5;
   const bug = plane(0.56, 0.56 * BH / BW, BW, BH, -0.36, 0.34, D);
@@ -32,13 +32,13 @@ export function createHud(camera, home, away, posLabel) {
       redraw(sub, line.text, c => paintSubtitle(c, line.text)); sub.m.visible = true;
       return true;
     },
-    update(dt, w, clock, charge) {
-      redraw(bug, `${w.score.home}-${w.score.away}|${clock}`, c => {
+    update(dt, w, clock, charge, posLabel = '') {
+      redraw(bug, `${w.score.home}-${w.score.away}|${clock}|${posLabel}`, c => {
         paintBug(c, { home, away, us: w.score.home, them: w.score.away, clock, goals: 0, points: 0 });
         // the strip under it: your position, not points
         c.clearRect(0, 72, BW, BH - 72);
-        box(c, 2, 74, 300, 44, { r: 4, fill: 'rgba(8,8,10,0.82)' });
-        text(c, posLabel, 152, 96, { size: 28, align: 'center', color: PAL.gold, max: 286 });
+        box(c, 2, 74, 440, 44, { r: 4, fill: 'rgba(8,8,10,0.82)' });
+        text(c, posLabel, 222, 96, { size: 26, align: 'center', color: PAL.gold, max: 426 });
       });
       if (banT > 0 && (banT -= dt) <= 0) ban.m.visible = false;
       if (subT > 0 && (subT -= dt) <= 0) { sub.m.visible = false; subPri = 0; }

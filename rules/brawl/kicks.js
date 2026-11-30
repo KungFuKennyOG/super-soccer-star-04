@@ -33,6 +33,26 @@ export function passTo(w, p, q, ev) {
   }
 }
 
+// A cross: lofted to arrive at q's head as he runs on (rules/brawl/team.js). Comes down at about 1.7 m.
+export function crossTo(w, p, q, ev) {
+  const tx = q.x + q.vx * 0.6, tz = q.z + q.vz * 0.6, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz) || 1;
+  const vh = clamp(11 + d * 0.3, 14, 22), T = d / vh, vy = (1.7 - BALL2.r) / T + 9.81 * T / 2;
+  kickBall(w, p, dx / d * vh, vy, dz / d * vh, 'pass', ev, q, 0.75);
+  ev.push({ type: 'cross', id: p.id, to: q.id });
+}
+
+// A header at goal by p (the ball at his head): toward a corner away from the keeper, quick but not a shot's
+// pace. The ball goes from where it is.
+export function headAtGoal(w, p, ev, rnd = Math.random) {
+  const b = w.ball, dir = dirOf(w, p.team), gk = w.players.find(o => o.team !== p.team && o.line === 'gk');
+  const side = gk && gk.x > 0 ? -1 : 1, tx = side * (GOAL2.halfW - 0.6) * (0.4 + 0.6 * rnd()), tz = dir * w.L;
+  const at = { x: b.x, y: b.y, z: b.z }, dx = tx - at.x, dz = tz - at.z, d = Math.hypot(dx, dz) || 1, sp = 15, T = d / sp;
+  const ty = 0.4 + rnd() * 1.4, vy = (ty - at.y) / T + 9.81 * T / 2;
+  kickBall(w, p, dx / d * sp, Math.min(vy, 6), dz / d * sp, 'shot', ev, null, 0.55);
+  Object.assign(b, at);              // off his head, not from his feet
+  ev[ev.length - 1].header = true;
+}
+
 // Is anyone from the other side standing in the lane from p to the spot t?
 export function laneBlocked(w, p, t) {
   const dx = t.x - p.x, dz = t.z - p.z, L = Math.hypot(dx, dz) || 1;

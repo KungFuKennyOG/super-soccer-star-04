@@ -8,6 +8,8 @@ import { launch, isUp } from './hits.js';
 import { touched } from './offside.js';
 import { outOfPlay, startSetPiece } from './setpiece.js';
 import { dribbleLead } from '../dribble.js';
+import { headAtGoal } from './kicks.js';
+import { inBox } from './fouls.js';
 
 export function ballStep(w, dt, ev, rnd) {
   const b = w.ball, so = w.phase === 'shootout';
@@ -88,6 +90,12 @@ function pickup(w, ev, rnd) {
     b.vx = -b.vx * 0.25 + (rnd() - 0.5) * s * 0.5; b.vz = -b.vz * 0.25; b.vy = Math.abs(b.vy) * 0.3 + 1.5;
     best.noBall = 0.3; w.lastTeam = best.team; w.lastKick = ++w.seq;
     ev.push({ type: 'block', id: best.id, speed: sp });
+    return;
+  }
+  // a ball dropping onto a man's head in their box (a cross): he heads it at goal (not you: you take it down)
+  if (b.y > 1.15 && w.pass && w.pass.to === best.id && best.id !== w.fixed && inBox(w, other(best.team), b.x, b.z)) {
+    best.noBall = 0.3; w.pass = null; w.lastTeam = best.team;
+    headAtGoal(w, best, ev, rnd);
     return;
   }
   w.owner = best.id; w.lastTeam = best.team; w.pass = null; w.noTouch.t = 0; best.think = 0.3 + rnd() * 0.3;      // a touch before he decides

@@ -18,6 +18,8 @@ import { stepBrawl } from '../../rules/brawl/sim.js';
 import { pickLine } from '../../rules/brawl/caster.js';
 import { bestPass } from '../../rules/brawl/kicks.js';
 import { guideSpot, positionOf } from '../../rules/brawl/fixed.js';
+import { formationFor, tacticsFor, TACTIC_LABELS } from '../../rules/brawl/formations.js';
+import { sendRun, setTactic } from '../../rules/brawl/team.js';
 import { byId, CLUBS, matchKit } from '../../rules/teams.js';
 import { readSetup, showSetup } from './setup.js';
 
@@ -30,11 +32,11 @@ async function boot() {
   // the stadium is built round the whole pitch: set it before any of the ground's modules load
   setFullPitch(SIZES[11].halfW, SIZES[11].halfL);
   const [{ createStage }, { vrSupported, enterVR }, { startLoop }, { buzz }, { buildStadium }, { venueFor }, { createWeather },
-    { dressSides, dressRef, createView }, { startAudio, sfx, audioOut }, { createControls }, { createHands }, { buildFeet2 },
+    { dressSides, dressRef, createView }, { startAudio, sfx, audioOut }, { createControls }, { createHands }, { buildFeet2 }, { controllers },
     { animate, placeModel }, { struck }, { createHud }, { groundTex }] = await Promise.all([
     import('../../engine/stage.js'), import('../../engine/xr.js'), import('../../engine/loop.js'), import('../../engine/input.js'),
     import('../ps2/stadium.js'), import('../grounds.js'), import('../ps2/weather.js'), import('../brawl/view.js'), import('../audio.js'),
-    import('../controls.js'), import('../ps2/hands.js'), import('../ps2/player.js'), import('../actors.js'), import('../strike.js'),
+    import('../controls.js'), import('../ps2/hands.js'), import('../ps2/player.js'), import('../../engine/input.js'), import('../actors.js'), import('../strike.js'),
     import('./hud.js'), import('../ps2/markers.js'),
   ]);
   const home = byId(S.home), away = byId(S.away), awayKit = matchKit(away, home);
@@ -51,8 +53,8 @@ async function boot() {
   const weather = createWeather(scene); weather.set(S.wx); weather.bright?.(stadium.weatherBright);
 
   // the match, with you fixed to your position
-  const w = createBrawl({ n: 11, chaos: 0, real: S.len, fixed: S.pos });
-  const pos = positionOf(S.pos), youP = w.byId[w.fixed];
+  const w = createBrawl({ n: 11, chaos: 0, real: S.len, fixed: S.pos, formations: { home: S.form, away: formationFor(S.away) }, tactics: { home: S.tactics, away: tacticsFor(S.away) } });
+  const pos = positionOf(S.form, S.pos), youP = w.byId[w.fixed];
   const models = dressSides(scene, w, home, away);
   const refModel = dressRef(scene, [home.kit, awayKit]);
   const view = createView(scene, w, models, refModel, null);
@@ -61,7 +63,8 @@ async function boot() {
   scene.add(feet.root, feet.shadow);
   const controls = createControls({ renderer, rig, canvas, isPlaying: () => true, onUnlock: () => {} });
   const hands = createHands(renderer, rig); hands.setKit(home.kit);
-  const hud = createHud(camera, home, away, `#${youP.num}  ${pos.name}`);
+  const hud = createHud(camera, home, away);
+  const strip = () => `#${youP.num} ${pos.code} · ${S.form} · ${TACTIC_LABELS.mentality[w.tactics.home.mentality + 1]}`;
 
   // the ring on the grass where your position wants you (X / N hides it), and the gold one under the man a
   // pass would go to
@@ -69,7 +72,8 @@ async function boot() {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: groundTex(), color, transparent: true, opacity: op, depthWrite: false }));
     m.rotation.x = -Math.PI / 2; m.renderOrder = 2; scene.add(m); return m;
   };
-  const guide = flat('#ffffff', 2.6, 0.55), target = flat('#e2b23e', 1.8, 0.9);
+  const guide = flat('#ffffff', 2.6, 0.55), target = flat('#e2b23e', 1.8, 0.9), picked = flat('#6cc4f2', 2.0, 0.95), runTo = flat('#6cc4f2', 2.4, 0.7);
+  picked.visible = runTo.visible = false;
   let showGuide = true;
 
   // ---- sound and the commentator ----
@@ -110,6 +114,8 @@ async function boot() {
         case 'received': if (mine) { sfx('touch'); buzz('both', 0.25, 30); } break;
         case 'call': sfx('whistle', 0.35); buzz('left', 0.3, 40); break;
         case 'answered': hud.banner('ON ITS WAY', 0.9, 'good'); break;
+        case 'run': hud.banner(`#${w.byId[e.id].num}: GO!`, 0.9, 'good'); sfx('whistle', 0.25); break;
+        case 'cross': sfx('pass', 0.8); break;
         case 'tackled': sfx('touch'); if (mine || e.by === w.fixed) buzz('both', 0.6, 60); if (e.by === w.fixed) hud.banner('WON IT', 0.9, 'good'); break;
         case 'saved': case 'post': sfx('post'); stadium.ooh(); break;
         case 'goal': {
@@ -173,6 +179,54 @@ async function boot() {
     };
   }
 
+  // ---- sending a teammate on a run: point at him with the right grip squeezed (G in the browser), then at
+  // the grass, and let go (G again) ----
+  const ray = { o: new THREE.Vector3(), d: new THREE.Vector3() }, q4 = new THREE.Quaternion();
+  let pick = null, gripWas = false, gWas = false;
+  function aimRay(vr) {
+    const c = vr && controllers.find(k => k.userData.hand === 'right' && k.userData.gamepad);
+    if (c) { c.getWorldPosition(ray.o); c.getWorldQuaternion(q4); ray.d.set(0, 0, -1).applyQuaternion(q4); } else { ray.o.copy(head); ray.d.copy(look); }
+  }
+  const mateAt = () => {
+    let best = null, ba = 0.14;          // ~8 degrees
+    for (const p of w.players) {
+      if (p.team !== 'home' || p.line === 'gk' || p.id === w.fixed || p.state === 'off') continue;
+      const dx = p.x - ray.o.x, dy = 1.2 - ray.o.y, dz = p.z - ray.o.z, l = Math.hypot(dx, dy, dz);
+      const a = Math.acos(Math.min(1, (dx * ray.d.x + dy * ray.d.y + dz * ray.d.z) / l));
+      if (a < ba) { ba = a; best = p; }
+    }
+    return best;
+  };
+  const grass = () => (ray.d.y < -0.02 ? { x: ray.o.x - ray.d.x * ray.o.y / ray.d.y, z: ray.o.z - ray.d.z * ray.o.y / ray.d.y } : null);
+  function pointAndSend(raw) {
+    headPose(); aimRay(raw.vr);
+    const R = raw.vr && controllers.find(k => k.userData.hand === 'right' && k.userData.gamepad);
+    const grip = !!(R && R.userData.gamepad.buttons[1] && R.userData.gamepad.buttons[1].pressed), g = !!controls.desk.keys.KeyG;
+    const ev = [];
+    if (raw.vr) {
+      if (grip && !gripWas) { pick = mateAt(); if (pick) buzz('right', 0.3, 30); }
+      if (!grip && gripWas && pick) { const s = grass(); if (s && Math.hypot(s.x - pick.x, s.z - pick.z) > 3) sendRun(w, pick.id, s, ev); pick = null; }
+      gripWas = grip;
+    } else if (g && !gWas) {
+      if (!pick) pick = mateAt();
+      else { const s = grass(); if (s) sendRun(w, pick.id, s, ev); pick = null; }
+    }
+    gWas = g;
+    onEvents(ev);
+    picked.visible = !!pick; if (pick) picked.position.set(pick.x, 0.04, pick.z);
+    const s = pick && grass();
+    runTo.visible = !!s; if (s) runTo.position.set(s.x, 0.04, s.z);
+  }
+  // Y (left controller) / T: your side's mentality, defensive → balanced → attacking
+  let tWas = false;
+  function mentality(raw) {
+    const t = !!controls.desk.keys.KeyT, hit = (raw.vr && raw.restart) || (t && !tWas); tWas = t;
+    if (!hit) return;
+    const m = w.tactics.home.mentality >= 1 ? -1 : w.tactics.home.mentality + 1;
+    setTactic(w, 'home', 'mentality', m);
+    hud.banner(TACTIC_LABELS.mentality[m + 1], 1.2, 'good', 'Mentality'); sfx('whistle', 0.3);
+  }
+
   // ---- start: enter VR (a click), or play in the browser ----
   const vrOk = await vrSupported();
   $('load').hidden = true; $('start').hidden = false;
@@ -194,6 +248,7 @@ async function boot() {
     ringKey.was = !!controls.desk.keys.KeyN;
 
     if (started && !done) {
+      pointAndSend(raw); mentality(raw);
       const it = input(raw, dt);
       const n = Math.ceil(dt / (1 / 60) - 1e-6), h = dt / n;
       for (let i = 0; i < n; i++) { onEvents(stepBrawl(w, it, h)); it.pass = false; it.callMe = false; it.tackle = false; }
@@ -226,7 +281,7 @@ async function boot() {
 
     stadium.update(dt, t, w.ball);
     headPose(); weather.update(t, head);
-    hud.update(dt, w, clockText(w), w.charge || 0);
+    hud.update(dt, w, clockText(w), w.charge || 0, strip());
     if (raw.vr) hands.update();
     if (draw) renderer.render(scene, camera);
   });

@@ -38,7 +38,7 @@ export function stepBrawl(w, input = NONE, dt = 1 / 60, rnd = Math.random) {
 
   const live = w.phase === 'play' || w.phase === 'setpiece';
   if (w.phase !== 'shootout') pickCtrl(w, input, ev);
-  if (live) plan(w);
+  if (live) plan(w, dt);
   if (w.sp) stepSetPiece(w, dt, input, ev, rnd);
 
   for (const p of w.players) {
@@ -138,7 +138,7 @@ function yours(w, p, it, dt, ev) {
   const aim = m > 0.2 ? { x: mv.x, z: mv.z } : { x: p.fx, z: p.fz };
   if (w.phase === 'play') {
     const pa = it.passAim || aim;          // VR: the way you look
-    if (onBall && it.pass) { const q = bestPass(w, p, pa); if (q) passTo(w, p, q, ev); else kickBall(w, p, pa.x * 18, 2, pa.z * 18, 'pass', ev, null, 0.6); }
+    if (onBall && it.pass) { const q = bestPass(w, p, pa); if (q) { passTo(w, p, q, ev); if (w.fixed && !w.brawl) w.give = { from: p.id, to: q.id, t: 0 }; } else kickBall(w, p, pa.x * 18, 2, pa.z * 18, 'pass', ev, null, 0.6); }
     if (onBall && it.shoot) w.charge = (w.charge || 0) + dt;
     else if (w.charge) {
       if (onBall) {

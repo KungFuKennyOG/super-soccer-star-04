@@ -3,6 +3,7 @@
 import { SIZES, CLOCK } from './tuning.js';
 import { newBall } from './ball.js';
 import { fixPlayer } from './fixed.js';
+import { FORMATIONS, ROLE, cleanTactics } from './formations.js';
 
 // Which way a side attacks in z (home toward -z), and where its own goal line is.
 // Which way a side attacks in z: home toward -z in the first half, the other way after half time.
@@ -12,18 +13,28 @@ export const other = team => (team === 'home' ? 'away' : 'home');
 
 // n: 6 or 11. chaos: 0 is plain football (a tackle wins the ball, nobody leaves the ground); above 0 the
 // brawl, where hits send men flying, this much further (1 robust). real: how long the match lasts (s).
-export function createBrawl({ n = 11, chaos = 0, real = CLOCK.real, knockout = false, fixed = null } = {}) {
+// formations: { home, away } keys of rules/brawl/formations.js FORMATIONS (11 a side; default 4-4-2).
+// tactics: { home, away } (formations.js TACTICS; default all normal). fixed: your slot for the VR game.
+export function createBrawl({ n = 11, chaos = 0, real = CLOCK.real, knockout = false, fixed = null, formations = {}, tactics = {} } = {}) {
   const S = SIZES[n] || SIZES[11];
+  const shapeFor = team => {
+    if (n === 11) { const f = FORMATIONS[formations[team]] || FORMATIONS['4-4-2']; return { slots: f.slots, nums: f.nums, key: FORMATIONS[formations[team]] ? formations[team] : '4-4-2' }; }
+    // 6 a side: its own small shape, each line given a role
+    return { slots: S.shape.map(([x, d, line]) => [x, d, line === 'gk' ? 'gk' : line === 'def' ? 'cb' : line === 'fwd' ? 'st' : Math.abs(x) > 0.4 ? 'wm' : 'cm']), nums: S.nums, key: null };
+  };
+  const sh = { home: shapeFor('home'), away: shapeFor('away') };
   const w = {
-    n, W: S.halfW, L: S.halfL, shape: S.shape, chaos: chaos || 1, brawl: chaos > 0, real, knockout, half: 1, firstKick: 'home',
+    n, W: S.halfW, L: S.halfL, shape: sh.home.slots, shapes: { home: sh.home.slots, away: sh.away.slots }, formation: { home: sh.home.key, away: sh.away.key },
+    tactics: { home: cleanTactics(tactics.home), away: cleanTactics(tactics.away) }, orders: {}, chaos: chaos || 1, brawl: chaos > 0, real, knockout, half: 1, firstKick: 'home',
     fouls: { home: 0, away: 0 }, sp: null, so: null, offside: null, restart: null,
     players: [], byId: {}, ball: newBall(), owner: null, lastTeam: null, lastKick: null, noTouch: { team: null, t: 0 },
     score: { home: 0, away: 0 }, t: 0, clock: 0, phase: 'kickoff', phaseT: CLOCK.kickoff, kickoffTeam: 'home',
     ctrl: null, brain: { t: 0 }, seq: 0, stats: { hits: 0, flown: 0, longest: 0 },
   };
-  for (const team of ['home', 'away']) S.shape.forEach(([sx, d, line], i) => {
+  for (const team of ['home', 'away']) sh[team].slots.forEach(([, , pos], i) => {
+    const line = ROLE[pos].line;
     const p = {
-      id: team[0] + i, team, slot: i, line, num: S.nums[i], role: line === 'gk' ? 'gk' : 'mate',
+      id: team[0] + i, team, slot: i, line, pos, num: sh[team].nums[i], role: line === 'gk' ? 'gk' : 'mate',
       x: 0, z: 0, vx: 0, vz: 0, fx: 0, fz: dirOf(w, team), stride: Math.random() * 6,
       state: 'up', air: null, downT: 0, getT: 0, lunge: null, cool: 0, noBall: 0, stun: 0, think: Math.random() * 0.2,
       holding: false, throwing: false, save: null, dive: 0, sprint: false, aim: null, kicked: 0, yellow: 0,
@@ -39,7 +50,7 @@ export const side = (w, team) => w.players.filter(p => p.team === team);
 
 // A slot's spot when nobody is moving: x across, z from the side's own goal line.
 export function homeSpot(w, p) {
-  const [sx, d] = w.shape[p.slot], dir = dirOf(w, p.team);
+  const [sx, d] = (w.shapes ? w.shapes[p.team] : w.shape)[p.slot], dir = dirOf(w, p.team);
   return { x: sx * w.W * -dir, z: ownLine(w, p.team) + dir * d * 2 * w.L };
 }
 
@@ -62,20 +73,8 @@ export function kickoff(w, team) {
   w.taker = fwd ? fwd.id : null;
 }
 
-// Where a man should be in open play: his slot, the whole shape slid toward the ball and pushed up when his
-// side has it.
-export function shapeSpot(w, p) {
-  const s = homeSpot(w, p), b = w.ball, dir = dirOf(w, p.team), ours = w.owner && w.byId[w.owner].team === p.team;
-  if (p.line === 'gk') return s;
-  // how far up the pitch the ball is for this side, 0 at its own goal line and 1 at theirs
-  const depth = (b.z - ownLine(w, p.team)) * dir / (2 * w.L);
-  const push = ours ? (p.line === 'def' ? 0.12 : 0.2) : -0.08, slide = 0.55;
-  const baseD = w.shape[p.slot][1];
-  let d = baseD + (depth - 0.5) * slide + push + (p.line === 'fwd' && ours ? 0.1 : 0);
-  d = Math.max(0.06, Math.min(0.9, d));
-  const x = s.x * (ours ? 0.95 : 0.75) + b.x * 0.3;
-  return { x: Math.max(-w.W + 1.5, Math.min(w.W - 1.5, x)), z: ownLine(w, p.team) + dir * d * 2 * w.L };
-}
+// Where a man should be in open play: rules/brawl/shape.js.
+export { shapeSpot } from './shape.js';
 
 // The clock as the scoreboard shows it, 0:00 to 90:00.
 export function clockText(w) {

@@ -4,8 +4,11 @@
 //   createBrawl({ n: 11, fixed: 9 })   you are home slot 9 for the whole match
 import { isUp } from './hits.js';
 import { passTo } from './kicks.js';
-import { shapeSpot, dirOf } from './world.js';
+import { dirOf } from './world.js';
+import { shapeSpot, roleOf } from './shape.js';
+import { offBall } from './team.js';
 import { offsideLine } from './offside.js';
+import { positionsFor } from './formations.js';
 
 export const FIXED = {
   callFor: 1.8,       // s a call stays live
@@ -14,28 +17,17 @@ export const FIXED = {
   run: 6,             // m a forward's guide spot leads the shape when his side has the ball
 };
 
-// The positions you can pick, by slot in the 11 v 11 shape (rules/brawl/tuning.js SIZES[11]). Home faces -z,
-// so a slot with x < 0 is on the left.
-export const POSITIONS = [
-  null,
-  { slot: 1, code: 'LB', name: 'Left back' },
-  { slot: 2, code: 'LCB', name: 'Centre back (left)' },
-  { slot: 3, code: 'RCB', name: 'Centre back (right)' },
-  { slot: 4, code: 'RB', name: 'Right back' },
-  { slot: 5, code: 'LM', name: 'Left midfield' },
-  { slot: 6, code: 'LCM', name: 'Centre mid (left)' },
-  { slot: 7, code: 'RCM', name: 'Centre mid (right)' },
-  { slot: 8, code: 'RM', name: 'Right midfield' },
-  { slot: 9, code: 'LS', name: 'Striker (left)' },
-  { slot: 10, code: 'RS', name: 'Striker (right)' },
-];
-export const positionOf = slot => POSITIONS[slot] || POSITIONS[9];
+// The positions you can pick are your formation's outfield slots (rules/brawl/formations.js positionsFor).
+export { positionsFor } from './formations.js';
+export const positionOf = (key, slot) => { const ps = positionsFor(key); return ps.find(p => p.slot === slot) || ps.find(p => p.role === 'st') || ps[ps.length - 1]; };
 
-// Make home slot `slot` yours for the match. The keeper isn't yours to play (yet): it falls back to a striker.
+// Make home slot `slot` yours for the match. The keeper isn't yours to play: that falls back to a striker.
 export function fixPlayer(w, slot) {
-  const s = slot >= 1 && slot <= w.players.filter(p => p.team === 'home').length - 1 ? slot : Math.min(9, w.n - 1);
-  w.fixed = `h${s}`; w.ctrl = w.fixed; w.callT = 0;
-  return w.byId[w.fixed];
+  const home = w.players.filter(p => p.team === 'home');
+  let p = home.find(q => q.slot === slot && q.line !== 'gk');
+  if (!p) p = home.find(q => q.pos === 'st') || home.filter(q => q.line !== 'gk').pop();
+  w.fixed = p.id; w.ctrl = w.fixed; w.callT = 0;
+  return p;
 }
 
 // You've called for it.
@@ -64,10 +56,13 @@ export function answerCall(w, p, ev) {
 export function guideSpot(w) {
   const you = w.fixed && w.byId[w.fixed];
   if (!you) return null;
+  // what a teammate in your role would do now (fill the box, overlap, mark), else your spot in the shape
+  const ob = offBall(w, you);
+  if (ob && ob.why !== 'give' && ob.why !== 'cover') return { x: ob.x, z: ob.z, why: ob.why };
   let s = shapeSpot(w, you);
   const dir = dirOf(w, you.team), car = w.owner && w.byId[w.owner];
   if (car && car.team === you.team) {
-    if (you.line === 'fwd') s = { x: s.x, z: s.z + dir * FIXED.run };
+    if (roleOf(you).run) s = { x: s.x, z: s.z + dir * FIXED.run };
     const line = offsideLine(w, you.team) - 0.6;
     if (s.z * dir > line && s.z * dir > 0) s = { x: s.x, z: line * dir };
   }

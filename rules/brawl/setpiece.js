@@ -5,7 +5,8 @@
 // for a penalty, into the box for a corner.
 //   w.sp = { kind, team, x, z, taker, stage: 'walk' | 'ready' | 'runup' | 'throw' | 'flight', t, plan, end, so }
 import { TAKE, KICK, GOAL2 } from './tuning.js';
-import { dirOf, ownLine, other, shapeSpot } from './world.js';
+import { dirOf, ownLine, other } from './world.js';
+import { shapeSpot } from './shape.js';
 import { passTo, bestPass, shoot, shotTarget, kickBall, laneBlocked } from './kicks.js';
 import { isUp } from './hits.js';
 import { toward } from './ai.js';

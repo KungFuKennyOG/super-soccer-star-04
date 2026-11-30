@@ -25,6 +25,7 @@ button{display:block;width:100%;margin-top:12px;padding:12px;font:800 16px var(-
   background:var(--row);border:2px solid var(--line)}
 button:hover:not(:disabled),button:focus-visible{background:linear-gradient(180deg,var(--maroonHi),var(--maroonLo));outline:none}
 button:disabled{color:#888;cursor:not-allowed}
+.box details{margin:8px 0;font-size:14px}.box summary{cursor:pointer;font-weight:700;padding:4px 0}
 .keys{margin-top:14px;font-size:12.5px;color:#bbb;line-height:1.6}
 #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px;background:#000}
 #keys{position:fixed;left:0;right:0;bottom:10px;text-align:center;font-size:12px;color:#ddd;text-shadow:0 1px 2px #000}
@@ -45,14 +46,18 @@ a{color:var(--gold)}
   <p>You're one player for the whole match. Your teammates play the rest: call for the ball, keep your position, win it back.</p>
   <div class="row"><label for="sHome">Your team</label><select id="sHome"></select></div>
   <div class="row"><label for="sAway">Opponent</label><select id="sAway"></select></div>
+  <div class="row"><label for="sForm">Formation</label><select id="sForm"></select></div>
   <div class="row"><label for="sPos">Your position</label><select id="sPos"></select></div>
+  <details><summary>Tactics</summary><div id="sTac"></div></details>
   <div class="row"><label for="sLen">Match length</label><select id="sLen"></select></div>
   <div class="row"><label for="sWx">Weather</label><select id="sWx"><option value="clear">Clear</option><option value="rain">Rain</option><option value="snow">Snow</option></select></div>
   <button id="sGo">TO THE STADIUM</button>
   <div class="keys">
     Quest: left stick run · left grip sprint · right stick turn · right trigger shoot (hold, look where) · left trigger pass to the man you look toward,
-    or without the ball call for it · raise a hand to call · A tackle (sprinting: slide) · X your position ring<br>
-    Browser: WASD · mouse · Shift sprint · hold click shoot · right click / E pass or call · Space tackle · N ring<br>
+    or without the ball call for it · raise a hand to call · A tackle (sprinting: slide) · X your position ring ·
+    Y mentality (defensive / balanced / attacking) · squeeze the right grip pointing at a teammate, point at the grass, let go: he runs there<br>
+    Browser: WASD · mouse · Shift sprint · hold click shoot · right click / E pass or call · Space tackle · N ring · T mentality ·
+    G at a teammate, G at the grass: send him on a run<br>
     <a href="index.html">Back to 3 v 3</a>
   </div>
 </div></div>
@@ -61,7 +66,7 @@ a{color:var(--gold)}
   <button id="goVR">ENTER VR</button><button id="goBrowser">PLAY IN BROWSER</button>
   <p id="vrnote"></p>
 </div></div>
-<p id="keys" hidden>WASD run · mouse look · Shift sprint · hold click shoot · right click / E pass or call · Space tackle · N ring</p>
+<p id="keys" hidden>WASD run · mouse look · Shift sprint · hold click shoot · right click / E pass or call · Space tackle · N ring · T mentality · G teammate, G grass: send a run</p>
 <script type="module" src="game/vr11/main.js"></script>
 </body>
 </html>

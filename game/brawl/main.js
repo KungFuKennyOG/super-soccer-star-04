@@ -8,6 +8,7 @@ import { createBrawl, clockText } from '../../rules/brawl/world.js';
 import { stepBrawl } from '../../rules/brawl/sim.js';
 import { pickLine } from '../../rules/brawl/caster.js';
 import { byId, CLUBS, matchKit } from '../../rules/teams.js';
+import { formationFor, tacticsFor } from '../../rules/brawl/formations.js';
 import { readSettings, showMenu, panels, cupMatch, cupResult } from './menu.js';
 import { readInput } from './pad.js';
 
@@ -38,7 +39,8 @@ async function boot() {
   const weather = createWeather(scene); weather.set(S.wx); weather.bright?.(stadium.weatherBright);
 
   const cm = cupMatch(S);
-  const w = createBrawl({ n: S.n, chaos: S.chaos, real: S.len, knockout: !!(cm && cm.knockout) });
+  const w = createBrawl({ n: S.n, chaos: S.chaos, real: S.len, knockout: !!(cm && cm.knockout),
+    formations: { home: formationFor(home.id), away: formationFor(away.id) }, tactics: { home: tacticsFor(home.id), away: tacticsFor(away.id) } });
   w.demo = S.demo;
   const models = dressSides(scene, w, home, away);
   const refModel = dressRef(scene, [home.kit, matchKit(away, home)]);
