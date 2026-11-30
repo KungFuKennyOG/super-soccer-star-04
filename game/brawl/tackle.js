@@ -14,7 +14,7 @@ import { ankleOf, footOf, reachLeg, aimFoot } from '../legik.js';
 
 export const TACKLE = {
   stand: { rise: 0.09, fall: 0.24, drop: 0.16, reach: 0.62, lean: 0.34 },
-  slide: { rise: 0.13, keep: 0.22, fall: 0.42, hipY: 0.27, pitch: 0.92, roll: 0.42, lead: 0.98, view: 0.95 },
+  slide: { rise: 0.08, keep: 0.08, fall: 0.3, hipY: 0.27, pitch: 0.92, roll: 0.42, lead: 0.98, view: 0.95 },
 };
 
 const q = new THREE.Quaternion(), q0 = new THREE.Quaternion(), eul = new THREE.Euler(), v = new THREE.Vector3(), B = new THREE.Vector3();
@@ -40,7 +40,7 @@ function track(m, p, dt, ball) {
   if (!s) return null;
   const T = s.big ? TACKLE.slide : TACKLE.stand;
   // held while he lunges, and for a slide a little longer (through the stun of one that found nothing)
-  const on = !!p.lunge || (s.big && (s.after < T.keep || (p.stun || 0) > 0.22));
+  const on = !!p.lunge || (s.big && (s.after < T.keep || (p.stun || 0) > 0.3));
   if (!p.lunge) s.after += dt;
   s.k = Math.max(0, Math.min(1, s.k + (on ? dt / T.rise : -dt / T.fall)));
   if (!on && s.k <= 0) { m.tk = null; return null; }

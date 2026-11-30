@@ -46,6 +46,7 @@ export const KICK = {
 // CHAOS multiplies how far everyone flies (the page's setting: 1 normal, 1.6 unhinged).
 export const HIT = {
   lunge: 9.5, t: 0.34, reach: 1.15, cool: 0.9, miss: 0.55,      // a missed lunge: on the floor this long
+  slideFade: 0.6, slideStop: 0.15,                               // plain football: a slide slows to 40% by its end and he stops there (Kenny: the slide went on too long)
   base: 4.5, k: 0.45, big: 1.5, up: [3, 7],
   jab: 0.38,                                                     // a lunge that isn't a big one: he's knocked over more than sent flying
   barge: 1.6,                                                    // the man on the ball shoves anyone inside this

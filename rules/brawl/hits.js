@@ -64,7 +64,9 @@ export function stepHits(w, dt, ev, rnd = Math.random) {
     if (p.lunge) {
       const L = p.lunge;
       L.t -= dt;
-      const sp = HIT.lunge * (L.big ? 1.15 : 1);
+      // a slide in plain football loses its pace along the grass (friction), and stops where it ends
+      const fade = L.big && !w.brawl ? 1 - HIT.slideFade * (1 - Math.max(0, L.t) / HIT.t) : 1;
+      const sp = HIT.lunge * (L.big ? 1.15 : 1) * fade;
       p.vx = L.x * sp; p.vz = L.z * sp; p.fx = L.x; p.fz = L.z;
       for (const v of w.players) {
         if (v === p || !up(v) || Math.hypot(v.x - p.x, v.z - p.z) > HIT.reach) continue;
@@ -91,6 +93,7 @@ export function stepHits(w, dt, ev, rnd = Math.random) {
         // a lunge at nothing: he ends up on the floor for a moment
         if (!L.hit && !w.brawl) { p.stun = L.big ? 0.6 : 0.3; ev.push({ type: 'miss', id: p.id, quiet: true }); }
         else if (!L.hit) { p.state = 'down'; p.downT = HIT.miss; p.getT = 0; p.vx *= 0.3; p.vz *= 0.3; ev.push({ type: 'miss', id: p.id }); }
+        if (L.big && !w.brawl) { p.vx *= HIT.slideStop; p.vz *= HIT.slideStop; }
         p.lunge = null;
       }
     }
