@@ -22,7 +22,7 @@ export const CRESTS = {
   PAR: { shape: 'shield', field: 'band', a: '#0b2a5b', b: '#d2122e', edge: W, emblem: 'gate', ink: W },
   AMS: { shape: 'diamond', field: 'band', a: W, b: '#d2122e', edge: '#d2122e', emblem: 'sails', ink: INK },
   PRT: { shape: 'arch', field: 'halves', a: '#1f3e93', b: W, edge: GOLD, emblem: 'boat', ink: GOLD },
-  LIS: { shape: 'hex', field: 'solid', a: '#c8102e', edge: W, emblem: 'tram', ink: W },
+  LIS: { shape: 'hex', field: 'solid', a: '#c8102e', edge: W, emblem: 'castle', ink: W },
   GLA: { shape: 'round', field: 'hoops', a: '#0a7a3c', b: W, edge: '#0a7a3c', emblem: 'ball', ink: W },
   IST: { shape: 'pennant', field: 'halves', a: '#f6b81a', b: '#b5121b', edge: '#7a0c12', emblem: 'dome', ink: W },
 };
@@ -60,12 +60,11 @@ const stroke = (c, w, fn) => { c.lineWidth = w; c.lineCap = c.lineJoin = 'round'
 // Each emblem is drawn about (0, 0.5), about 0.4 across, in the current fill and stroke colour.
 const EMBLEMS = {
   star: c => starAt(c, 0, 0.2, 0.15),
-  // a city tram from the front: the pole, the roof, two windows, a lamp, the bumper
-  tram: c => { const keep = c.fillStyle; stroke(c, 0.03, () => { c.moveTo(0, 0.3); c.lineTo(0.1, 0.17); c.moveTo(-0.2, 0.17); c.lineTo(0.2, 0.17); });
-    c.beginPath(); c.moveTo(-0.17, 0.72); c.lineTo(-0.17, 0.36); c.quadraticCurveTo(-0.17, 0.28, -0.09, 0.28); c.lineTo(0.09, 0.28); c.quadraticCurveTo(0.17, 0.28, 0.17, 0.36); c.lineTo(0.17, 0.72); c.closePath(); c.fill();
-    c.fillRect(-0.21, 0.69, 0.42, 0.045); c.fillRect(-0.13, 0.735, 0.07, 0.04); c.fillRect(0.06, 0.735, 0.07, 0.04);
-    c.fillStyle = 'rgba(16,17,22,0.85)'; c.fillRect(-0.135, 0.35, 0.12, 0.15); c.fillRect(0.015, 0.35, 0.12, 0.15); c.fillRect(-0.135, 0.54, 0.27, 0.025); c.beginPath(); c.arc(0, 0.63, 0.035, 0, 7); c.fill();
-    c.fillStyle = keep; },
+  // a castle on its hill over the river: two towers and the wall between, the hill, two lines of water
+  castle: c => { poly(c, [[-0.2, 0.5], [-0.2, 0.24], [-0.16, 0.24], [-0.16, 0.28], [-0.12, 0.28], [-0.12, 0.24], [-0.08, 0.24], [-0.08, 0.36], [-0.04, 0.36], [-0.04, 0.32], [0.04, 0.32], [0.04, 0.36], [0.08, 0.36], [0.08, 0.24], [0.12, 0.24], [0.12, 0.28], [0.16, 0.28], [0.16, 0.24], [0.2, 0.24], [0.2, 0.5]]);
+    c.beginPath(); c.moveTo(-0.3, 0.6); c.quadraticCurveTo(0, 0.4, 0.3, 0.6); c.closePath(); c.fill();
+    for (let i = 0; i < 2; i++) { const y = 0.67 + i * 0.075; stroke(c, 0.035, () => { c.moveTo(-0.2, y); c.quadraticCurveTo(-0.1, y - 0.05, 0, y); c.quadraticCurveTo(0.1, y + 0.05, 0.2, y); }); }
+    const keep = c.fillStyle; c.fillStyle = 'rgba(16,17,22,0.85)'; c.beginPath(); c.moveTo(-0.035, 0.5); c.lineTo(-0.035, 0.44); c.quadraticCurveTo(0, 0.39, 0.035, 0.44); c.lineTo(0.035, 0.5); c.closePath(); c.fill(); c.fillStyle = keep; },
   // a football: a dark rim, a pentagon in the middle, seams out to the edge
   ball: c => { const keep = c.fillStyle; c.fillStyle = INK; c.beginPath(); c.arc(0, 0.5, 0.235, 0, 7); c.fill(); c.fillStyle = keep; c.beginPath(); c.arc(0, 0.5, 0.2, 0, 7); c.fill();
     c.fillStyle = c.strokeStyle = INK; const P = i => { const a = -Math.PI / 2 + i * Math.PI * 0.4; return [Math.cos(a), Math.sin(a)]; };
