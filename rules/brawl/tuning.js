@@ -65,7 +65,10 @@ export const BRAIN = {
   keepFeet: 0.45, lungeCalm: 0.75, onTrigger: 1.8, second: 0.5, shootFar: 0.06, shootFarP: 0.55,      // plain football: a shot from the edge of the box or a little outside, now and then      // plain football: tackles a second in range; x on a trigger; the second presser
 };
 
-export const KEEPER = { line: 1.2, track: 0.1, reach: 2.4, reachUp: 2.6, react: 0.12, dive: 7.5, claim: 9, catchBelow: 21 };
+// sweep (plain football): his depth off the line is (ball's distance from goal - from) x per, at least `behind` m
+// back from his back line, at most max; he comes for a loose ball in behind his line within reach m.
+export const KEEPER = { line: 1.2, track: 0.1, reach: 2.4, reachUp: 2.6, react: 0.12, dive: 7.5, claim: 9, catchBelow: 21,
+  sweep: { from: 18, per: 0.42, behind: 9, max: 26, reach: 22 } };
 
 // The referee (rules/brawl/referee.js): behind the ball by `behind` m on a diagonal that reaches diag of the
 // half-width at the goal lines, between near and far m from the ball; how long each signal lasts (s); calm:

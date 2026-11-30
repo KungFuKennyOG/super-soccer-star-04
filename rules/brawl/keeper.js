@@ -6,11 +6,21 @@ import { KEEPER, RUN, GOAL2, CHAOS } from './tuning.js';
 import { dirOf, ownLine } from './world.js';
 import { predictLine, speed3 } from './ball.js';
 import { isUp } from './hits.js';
+import { lineDepth } from './shape.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // Every step, for each keeper who is on his feet. Returns where he wants to be ({ x, z, speed }).
 // goal: the end he's keeping (-1 / 1), when it isn't his side's own (a shoot-out).
+// Where a plain-football keeper stands: { x, z, depth (m off his line) }.
+export function keeperSpot(w, team) {
+  const b = w.ball, dir = dirOf(w, team), line = ownLine(w, team), S = KEEPER.sweep;
+  const dBall = Math.max(1, (b.z - line) * dir), back = lineDepth(w, team);
+  const depth = clamp(Math.min((dBall - S.from) * S.per, back - S.behind), KEEPER.line, S.max);
+  const k = clamp(depth / dBall, KEEPER.track, 0.6), lim = depth > 16 ? w.W - 4 : GOAL2.halfW;
+  return { x: clamp(b.x * k, -lim, lim), z: line + dir * depth, depth };
+}
+
 export function keeperStep(w, p, dt, ev, rnd = Math.random, goal = null) {
   const b = w.ball, dir = goal ? -goal : dirOf(w, p.team), line = goal ? goal * w.L : ownLine(w, p.team), end = -dir;
   if (p.holding || w.owner === p.id) return { x: p.x, z: p.z, speed: 0 };
@@ -39,7 +49,8 @@ export function keeperStep(w, p, dt, ev, rnd = Math.random, goal = null) {
   if (!w.owner && b.y < 1.6) {
     const d = Math.hypot(b.x - p.x, b.z - p.z), inBox = Math.abs(b.x) < 20 && (b.z - line) * dir < 16.5 && Math.abs(p.x) < 20 && (p.z - line) * dir < 16.5;
     const nearest = w.players.every(q => q === p || !isUp(q) || Math.hypot(b.x - q.x, b.z - q.z) > d - 0.5);
-    if ((inBox || (w.pass && w.pass.to === p.id)) && d < KEEPER.claim && nearest) {
+    const fromGoal = (b.z - line) * dir, sweep = !goal && !w.brawl && fromGoal < lineDepth(w, p.team) && d < KEEPER.sweep.reach;
+    if ((inBox || (w.pass && w.pass.to === p.id) || sweep) && (d < KEEPER.claim || sweep) && nearest) {
       // hands only inside his box, and never from a ball his own side played to him (the back-pass rule):
       // otherwise he takes it with his feet and plays it on (rules/brawl/sim.js keeperFeet)
       const back = w.lastTeam === p.team && w.lastKind !== 'shot';
@@ -52,8 +63,15 @@ export function keeperStep(w, p, dt, ev, rnd = Math.random, goal = null) {
     }
   }
   if (p.save && w.owner) p.save = null;
-  const tx = clamp(b.x * KEEPER.track, -1.6, 1.6);       // on the line from the ball to the middle of the goal, near enough
-  return { x: tx, z: line + dir * KEEPER.line, speed: RUN.gk };
+  if (goal || w.brawl) {
+    const tx = clamp(b.x * KEEPER.track, -1.6, 1.6);       // on the line from the ball to the middle of the goal, near enough
+    return { x: tx, z: line + dir * KEEPER.line, speed: RUN.gk };
+  }
+  // plain football: he plays behind his back line (rules/brawl/shape.js), on the line from the ball to the
+  // middle of his goal, further off it the further away the ball is (FIFA tracking: about 24-28 m from goal
+  // with his side on the ball in the final third), back on his line when it's close
+  const at = keeperSpot(w, p.team);
+  return { x: at.x, z: at.z, speed: Math.hypot(at.x - p.x, at.z - p.z) > 6 ? RUN.run : RUN.gk };
 }
 
 function saveIt(w, p, ev, rnd, dir) {

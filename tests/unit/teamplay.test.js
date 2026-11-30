@@ -8,7 +8,8 @@ import { stepBrawl } from '../../rules/brawl/sim.js';
 import { sendOff } from '../../rules/brawl/fouls.js';
 import { reorganise, redShape } from '../../rules/brawl/reds.js';
 import { triggered } from '../../rules/brawl/press.js';
-import { block, menDown } from '../../rules/brawl/shape.js';
+import { block, menDown, lineDepth } from '../../rules/brawl/shape.js';
+import { keeperSpot } from '../../rules/brawl/keeper.js';
 import { planTeam, offBall } from '../../rules/brawl/team.js';
 import { offsideLine } from '../../rules/brawl/offside.js';
 import { rng } from '../../rules/looks.js';
@@ -89,7 +90,7 @@ test('keeper sent off: a centre back goes in goal, and the old keeper is nobody\
   assert.equal(keepers.length, 1); assert.notEqual(keepers[0], gk); assert.equal(e.keeper, keepers[0].id);
   for (let i = 0; i < 60 * 20; i++) stepBrawl(w, { auto: true }, 1 / 60, r);
   const k = keepers[0], gz = ownLine(w, 'away');
-  assert.ok(Math.abs(k.z - gz) < 20, 'he stays near his goal');
+  assert.ok(Math.abs(k.z - gz) < 30, 'he keeps goal (a sweeper goes up to 26 m off his line)');
 });
 
 test('the keeper: hands only in his box, and a back pass is played with his feet', () => {
@@ -109,4 +110,16 @@ test('the keeper: hands only in his box, and a back pass is played with his feet
   assert.equal(w.owner, gk.id); assert.ok(!gk.holding, 'a back pass: at his feet');
   ({ w, gk } = setup(22, 'away'));
   assert.ok(!gk.holding, 'outside his box: never in his hands');
+});
+
+test('the keeper plays off his line behind his defence: near goal close, the ball far away 20 m+ out', () => {
+  const w = createBrawl({ n: 11 }); toPlay(w);
+  const gz = ownLine(w, 'home'), d = dirOf(w, 'home');
+  const at = m => { Object.assign(w.ball, { x: 5, z: gz + d * m }); return keeperSpot(w, 'home'); };
+  give(w, 'a9'); const near = at(15);
+  w.owner = 'h9'; w.lastTeam = 'home'; const far = at(85), back = lineDepth(w, 'home'), mid = at(52);
+  assert.ok(near.depth < 2, `ball 15 m out: ${near.depth.toFixed(1)} m off his line`);
+  assert.ok(mid.depth > 8 && mid.depth < 20, `ball at halfway: ${mid.depth.toFixed(1)}`);
+  assert.ok(far.depth > 20, `ball in their third: ${far.depth.toFixed(1)}`);
+  assert.ok(far.depth < back - 8, `behind his back line (${far.depth.toFixed(1)} v ${back.toFixed(1)})`);
 });
