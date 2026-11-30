@@ -310,5 +310,5 @@ async function boot() {
     if (draw) renderer.render(scene, camera);
   });
 
-  window.vr11 = { w, models, camera, rig, renderer, stadium, loop, hud, step: (dt, d = true) => { draw = d; if (loop.step) loop.step(dt); draw = true; } };      // for tools and the console
+  window.vr11 = { w, models, camera, rig, renderer, stadium, loop, hud, desk: controls.desk, step: (dt, d = true) => { draw = d; if (loop.step) loop.step(dt); draw = true; } };      // for tools and the console
 }
