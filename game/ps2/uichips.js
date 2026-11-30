@@ -2,13 +2,15 @@
 // that mark each mode. All drawn in code; no real crest, sponsor or maker's mark.
 import { paintFlag, FLAGS } from './flags.js';
 import { star } from './uikit.js';
+import { paintCrest, hasCrest } from './crests.js';
 
 // The invented shield outline (square top, pointed foot), as a path.
 function shieldPath(ctx, x, y, w, h) {
   ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h * 0.5);
   ctx.quadraticCurveTo(x + w, y + h * 0.85, x + w / 2, y + h); ctx.quadraticCurveTo(x, y + h * 0.85, x, y + h * 0.5); ctx.closePath();
 }
-// A team chip h tall: a nation's flag (thin dark outline), a club's shield in its kit colours with a star. Returns its width.
+// A team chip h tall: a nation's flag (thin dark outline), a club's own badge (a plain shield in its kit colours
+// with a star for a team without one). Returns its width.
 export function teamChip(ctx, team, x, y, h) {
   const k = team.kit;
   if (FLAGS[team.id]) {
@@ -17,6 +19,7 @@ export function teamChip(ctx, team, x, y, h) {
     ctx.save(); ctx.lineWidth = Math.max(1.5, h * 0.05); ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.strokeRect(x, y, w, h); ctx.restore();
     return w;
   }
+  if (hasCrest(team.id)) return paintCrest(ctx, team.id, x, y, h);      // a club's own badge (crests.js)
   const w = h * 0.82;
   ctx.save();
   shieldPath(ctx, x, y, w, h); ctx.fillStyle = k.shirt; ctx.fill(); ctx.clip();

@@ -7,6 +7,7 @@
 // (a plain shield with a star, a made-up wordmark): no real crests, sponsors or makers' logos.
 import { clamp01, gauss, hex, css, lum, hash } from './paint.js';
 import { FLAGS, paintFlag } from './flags.js';
+import { paintCrest, hasCrest, CREST_W } from './crests.js';
 import { shirtShade, sleeveShade, shortsShade, seatShade, sockShade, bootShade, limbs } from './cloth.js';
 
 export const ATLAS = { w: 512, h: 512 };
@@ -80,8 +81,11 @@ function number(ctx, text, x, y, h, sx, color, outline) {
   ctx.restore();
 }
 // The badge: a plain shield. A nation's has its flag on it (flags.js; Kenny: the countries' shields for the
-// international teams; never a federation's own crest); everyone else's is the invented one with a star.
-function badge(ctx, x, y, s, ink, field, star, flag) {
+// international teams; never a federation's own crest); a club's is its own invented badge (crests.js, the kit's
+// `crest`); anyone else's is the plain one with a star.
+function badge(ctx, x, y, s, ink, field, star, flag, crest) {
+  // a club's own badge (crests.js), on a thin halo so it stands off a shirt of its own colour
+  if (crest && hasCrest(crest)) { const h = 27 * s, w = h * CREST_W; ctx.save(); ctx.shadowColor = lum(hex(field)) > 0.45 ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.5)'; ctx.shadowBlur = 2.5 * s; paintCrest(ctx, crest, x - w / 2, y - 11.5 * s, h); ctx.restore(); paintCrest(ctx, crest, x - w / 2, y - 11.5 * s, h); return; }
   const sh = k => { ctx.beginPath(); ctx.moveTo(x - 11 * k, y - 10 * k); ctx.lineTo(x + 11 * k, y - 10 * k); ctx.lineTo(x + 11 * k, y + 2 * k); ctx.quadraticCurveTo(x + 9 * k, y + 11 * k, x, y + 14 * k); ctx.quadraticCurveTo(x - 9 * k, y + 11 * k, x - 11 * k, y + 2 * k); ctx.closePath(); };
   ctx.fillStyle = lum(hex(field)) > 0.45 ? '#161618' : PALE; sh(s * 1.12); ctx.fill();
   if (flag && FLAGS[flag]) {
@@ -150,7 +154,7 @@ function shirtFlat(ctx, k, num, st) {
     }
     // the badge on his left chest (no wordmark across it: Kenny)
     const field = plain ? k.shirt : PALE, busy = k.pattern === 'stripes' || k.pattern === 'hoops' || k.pattern === 'checks';
-    badge(ctx, 174, Y(1.392), 1, inkOn(field, k.trim), field, inkOn(field, k.trim2 === k.trim ? k.trim : k.trim2, 0.15), k.flag);
+    badge(ctx, 174, Y(1.392), 1, inkOn(field, k.trim), field, inkOn(field, k.trim2 === k.trim ? k.trim : k.trim2, 0.15), k.flag, k.crest);
     if (busy) { ctx.fillStyle = k.shirt; ctx.fillRect(384 - 66, Y(1.445), 132, Y(1.155) - Y(1.445)); }   // and behind the number
     number(ctx, num, 384, Y(1.3), 92, 1.15, k.number, k.outline || (lum(hex(k.number)) > 0.5 ? '#161618' : null));
   });
@@ -189,7 +193,7 @@ function shortsFlat(ctx, k, num, st) {
     }
     if (st.cut === 0 && k.trim2 !== k.trim) { ctx.fillStyle = inkOn(k.shorts, k.trim2); ctx.fillRect(0, r.h - 5, r.w, 2); }   // tipping round the hem
     if (r === R.shortsR) number(ctx, num, r.w * 0.5 - 14, row(SPAN.shorts, 0.685, r.h), 26, 0.85, ink, null);
-    else badge(ctx, r.w * 0.5 + 16, row(SPAN.shorts, 0.675, r.h), 0.62, pipe, k.shorts, k.trim2 === k.trim ? pipe : inkOn(k.shorts, k.trim2, 0.15), k.flag);
+    else badge(ctx, r.w * 0.5 + 16, row(SPAN.shorts, 0.675, r.h), 0.62, pipe, k.shorts, k.trim2 === k.trim ? pipe : inkOn(k.shorts, k.trim2, 0.15), k.flag, k.crest);
   });
 }
 
