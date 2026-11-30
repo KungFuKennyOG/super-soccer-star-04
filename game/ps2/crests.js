@@ -22,7 +22,7 @@ export const CRESTS = {
   PAR: { shape: 'shield', field: 'band', a: '#0b2a5b', b: '#d2122e', edge: W, emblem: 'gate', ink: W },
   AMS: { shape: 'diamond', field: 'band', a: W, b: '#d2122e', edge: '#d2122e', emblem: 'sails', ink: INK },
   PRT: { shape: 'arch', field: 'halves', a: '#1f3e93', b: W, edge: GOLD, emblem: 'boat', ink: GOLD },
-  LIS: { shape: 'hex', field: 'solid', a: '#c8102e', edge: W, emblem: 'castle', ink: W },
+  LIS: { shape: 'hex', field: 'solid', a: '#c8102e', edge: GOLD, emblem: 'castle', ink: W },
   GLA: { shape: 'round', field: 'hoops', a: '#0a7a3c', b: W, edge: '#0a7a3c', emblem: 'ball', ink: W },
   IST: { shape: 'pennant', field: 'halves', a: '#f6b81a', b: '#b5121b', edge: '#7a0c12', emblem: 'dome', ink: W },
 };
