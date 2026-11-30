@@ -23,7 +23,7 @@ export const CRESTS = {
   AMS: { shape: 'diamond', field: 'band', a: W, b: '#d2122e', edge: '#d2122e', emblem: 'sails', ink: INK },
   PRT: { shape: 'arch', field: 'halves', a: '#1f3e93', b: W, edge: GOLD, emblem: 'boat', ink: GOLD },
   LIS: { shape: 'hex', field: 'solid', a: '#c8102e', edge: W, emblem: 'sunrise', ink: W },
-  GLA: { shape: 'round', field: 'hoops', a: '#0a7a3c', b: W, edge: '#0a7a3c', emblem: 'tree', ink: GOLD },
+  GLA: { shape: 'round', field: 'hoops', a: '#0a7a3c', b: W, edge: '#0a7a3c', emblem: 'ball', ink: W },
   IST: { shape: 'pennant', field: 'halves', a: '#f6b81a', b: '#b5121b', edge: '#7a0c12', emblem: 'dome', ink: W },
 };
 export const hasCrest = id => !!CRESTS[id];
@@ -59,6 +59,14 @@ const stroke = (c, w, fn) => { c.lineWidth = w; c.lineCap = c.lineJoin = 'round'
 // Each emblem is drawn about (0, 0.5), about 0.4 across, in the current fill and stroke colour.
 const EMBLEMS = {
   star: c => starAt(c, 0, 0.2, 0.15),
+  // a football: a dark rim, a pentagon in the middle, seams out to the edge
+  ball: c => { const keep = c.fillStyle; c.fillStyle = INK; c.beginPath(); c.arc(0, 0.5, 0.235, 0, 7); c.fill(); c.fillStyle = keep; c.beginPath(); c.arc(0, 0.5, 0.2, 0, 7); c.fill();
+    c.fillStyle = c.strokeStyle = INK; const P = i => { const a = -Math.PI / 2 + i * Math.PI * 0.4; return [Math.cos(a), Math.sin(a)]; };
+    c.beginPath(); for (let i = 0; i < 5; i++) { const [x, y] = P(i); c.lineTo(x * 0.085, 0.5 + y * 0.085); } c.closePath(); c.fill();
+    c.save(); c.beginPath(); c.arc(0, 0.5, 0.2, 0, 7); c.clip();
+    for (let i = 0; i < 5; i++) { const [x, y] = P(i); stroke(c, 0.022, () => { c.moveTo(x * 0.085, 0.5 + y * 0.085); c.lineTo(x * 0.2, 0.5 + y * 0.2); });
+      const a = -Math.PI / 2 + (i + 0.5) * Math.PI * 0.4; c.beginPath(); c.arc(Math.cos(a) * 0.22, 0.5 + Math.sin(a) * 0.22, 0.075, 0, 7); c.fill(); }
+    c.restore(); c.fillStyle = c.strokeStyle = keep; },
   spire: c => { poly(c, [[-0.17, 0.66], [-0.17, 0.58], [-0.11, 0.58], [-0.09, 0.47], [-0.035, 0.4], [-0.02, 0.3], [0, 0.12], [0.02, 0.3], [0.035, 0.4], [0.09, 0.47], [0.11, 0.58], [0.17, 0.58], [0.17, 0.66]]); },
   gate: c => { c.fillRect(-0.2, 0.26, 0.4, 0.1); c.fillRect(-0.23, 0.36, 0.46, 0.035); c.fillRect(-0.19, 0.39, 0.1, 0.3); c.fillRect(0.09, 0.39, 0.1, 0.3); stroke(c, 0.04, () => c.arc(0, 0.52, 0.09, Math.PI, 0)); c.fillRect(-0.24, 0.69, 0.48, 0.035); },
   cathedral: c => { poly(c, [[-0.24, 0.7], [-0.24, 0.42], [-0.2, 0.3], [-0.16, 0.42], [-0.12, 0.38], [-0.08, 0.24], [-0.04, 0.34], [0, 0.14], [0.04, 0.34], [0.08, 0.24], [0.12, 0.38], [0.16, 0.42], [0.2, 0.3], [0.24, 0.42], [0.24, 0.7], [0.05, 0.7], [0.05, 0.58], [0, 0.5], [-0.05, 0.58], [-0.05, 0.7]]); },
