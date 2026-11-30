@@ -103,6 +103,23 @@ export function setPieceSpot(w, p) {
   return s;
 }
 
+// Everyone straight to where they'd walk to for this set piece: the taker on his stand spot (the walk ends on
+// the next step), the rest on their places, standing, facing the ball. For the VR game's cut (the page fades
+// to black, calls this, fades back: rules/brawl/hero.js cutSetPiece).
+export function snapSetPiece(w) {
+  const sp = w.sp;
+  if (!sp || sp.stage !== 'walk') return false;
+  for (const p of w.players) {
+    if (!isUp(p) || p.state === 'off') continue;
+    const s = p.id === sp.taker ? standSpot(w, sp) : setPieceSpot(w, p) || (p.line === 'gk' ? null : shapeSpot(w, p));
+    if (!s) continue;
+    p.x = s.x; p.z = s.z; p.vx = p.vz = 0;
+    const dx = sp.x - p.x, dz = sp.z - p.z, l = Math.hypot(dx, dz);
+    if (l > 0.1) { p.fx = dx / l; p.fz = dz / l; }
+  }
+  return true;
+}
+
 // One step of the set piece: moves the taker (sp.want), decides, takes. input: yours (the home side's
 // set pieces are yours unless input.auto).
 export function stepSetPiece(w, dt, input, ev, rnd = Math.random) {

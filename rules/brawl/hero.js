@@ -5,12 +5,15 @@
 //     answered from further and more often; a pass meant for you is hard for them to cut out.
 //   - You're a bit better than everyone else: quicker, harder shots, your tackles win more, theirs on you
 //     less, and they go in on you less often.
-//   - Dead time goes quicker: with the ball far from you and nothing coming your way, the match runs faster
-//     (heroScale; the page eases into it), and so does a set piece that isn't yours.
+//   - A set piece you're not taking is a cut, not a wait: the page fades out, everyone is put in place
+//     (cutSetPiece), it fades back in. Nothing moves fast in front of you.
+//   - Fast-forward of dead time (heroScale) is OFF unless w.ffwd (a setting): at 2x your own running speeds
+//     up too, which in a headset is a sickness risk, and "dead" time is when you're holding your position.
 // w.hero is set by createBrawl({ hero: true }) (only with a fixed player).
 import { isUp } from './hits.js';
 import { dirOf } from './world.js';
 import { offsideLine } from './offside.js';
+import { snapSetPiece } from './setpiece.js';
 
 export const HERO = {
   passBias: 5,          // bestPass score for you
@@ -22,7 +25,7 @@ export const HERO = {
   guard: 0.5,           // m: their men's reach for a pass meant for you (theirs is KICK.pickup otherwise)
   pace: 1.08, shot: 1.12,
   tackleWin: 1.3, tackledWin: 0.6, lungeOnYou: 0.55,
-  fast: 2, slow: 1, far: 30, setFast: 2.5,     // dead time: x2 with the ball over 30 m from you; someone else's set piece x2.5
+  fast: 2, slow: 1, far: 30,                   // dead time (only with w.ffwd): x2 with the ball over 30 m from you
 };
 
 export const isHero = (w, p) => !!w.hero && !!w.fixed && p && p.id === w.fixed;
@@ -47,13 +50,17 @@ export function lookForYou(w, p, rnd) {
 
 // The sim's time scale for dead time (the page eases toward it): 1 while you're in it.
 export function heroScale(w) {
-  if (!w.hero || !w.fixed) return 1;
+  if (!w.hero || !w.fixed || !w.ffwd) return 1;
   const you = w.byId[w.fixed];
-  if (!you) return 1;
-  if (w.phase === 'setpiece' && w.sp && w.sp.taker !== w.fixed && w.sp.stage !== 'flight') return HERO.setFast;
-  if (w.phase !== 'play') return 1;
+  if (!you || w.phase !== 'play') return 1;
   if (w.owner === w.fixed || (w.pass && w.pass.to === w.fixed) || w.callT > 0) return 1;
   const b = w.ball, car = w.owner && w.byId[w.owner], at = car || b;
   const d = Math.hypot(at.x - you.x, at.z - you.z), coming = car ? Math.hypot(car.vx, car.vz) * 1.5 : Math.hypot(b.vx, b.vz) * 1.2;
   return d - coming > HERO.far ? HERO.fast : HERO.slow;
 }
+
+// Should the page cut past this set piece (a set piece someone else takes, everyone still walking to it)?
+export const wantsCut = w => !!w.hero && !!w.fixed && w.phase === 'setpiece' && !!w.sp && !w.sp.so && w.sp.stage === 'walk' && w.sp.taker !== w.fixed;
+
+// The cut itself, at the black: everyone in place.
+export const cutSetPiece = w => wantsCut(w) && snapSetPiece(w);

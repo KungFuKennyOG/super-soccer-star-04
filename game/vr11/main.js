@@ -20,7 +20,7 @@ import { bestPass } from '../../rules/brawl/kicks.js';
 import { guideSpot, positionOf } from '../../rules/brawl/fixed.js';
 import { formationFor, tacticsFor, TACTIC_LABELS } from '../../rules/brawl/formations.js';
 import { sendRun, setTactic } from '../../rules/brawl/team.js';
-import { heroScale } from '../../rules/brawl/hero.js';
+import { heroScale, wantsCut, cutSetPiece } from '../../rules/brawl/hero.js';
 import { byId, CLUBS, matchKit } from '../../rules/teams.js';
 import { readSetup, showSetup } from './setup.js';
 
@@ -66,7 +66,23 @@ async function boot() {
   const hands = createHands(renderer, rig); hands.setKit(home.kit);
   const hud = createHud(camera, home, away);
   const strip = () => `#${youP.num} ${pos.code} · ${S.form} · ${TACTIC_LABELS.mentality[w.tactics.home.mentality + 1]}${speed > 1.3 ? '  ▶▶' : ''}`;
-  let speed = 1;       // hero mode: dead time runs faster (rules/brawl/hero.js heroScale), eased
+  let speed = 1;       // hero mode with fast-forward on (a setting, off by default): dead time runs faster (rules/brawl/hero.js heroScale), eased
+  w.ffwd = S.ff;
+  // hero mode: a set piece you're not taking is a cut (fade out, everyone in place, fade in), not a wait
+  const black = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), new THREE.MeshBasicMaterial({ color: 0, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
+  black.renderOrder = 2000; black.frustumCulled = false; black.visible = false; camera.add(black);
+  let cut = null;
+  const CUT = { out: 0.22, hold: 0.12, in: 0.28 };
+  function cutting(dt) {
+    if (!cut && wantsCut(w)) cut = { t: 0, snapped: false };
+    if (!cut) return false;
+    cut.t += dt;
+    if (!cut.snapped && cut.t >= CUT.out) { cutSetPiece(w); cut.snapped = true; }
+    const t = cut.t, o = t < CUT.out ? t / CUT.out : t < CUT.out + CUT.hold ? 1 : 1 - (t - CUT.out - CUT.hold) / CUT.in;
+    black.material.opacity = Math.max(0, Math.min(1, o)); black.visible = o > 0;
+    if (t >= CUT.out + CUT.hold + CUT.in) { cut = null; black.visible = false; }
+    return !!cut && t < CUT.out + CUT.hold;      // the match waits while it's black
+  }
 
   // the ring on the grass where your position wants you (X / N hides it), and the gold one under the man a
   // pass would go to
@@ -251,10 +267,11 @@ async function boot() {
 
     if (started && !done) {
       pointAndSend(raw); mentality(raw);
+      const held = cutting(dt);
       const it = input(raw, dt);
       speed += (heroScale(w) - speed) * Math.min(1, dt * 2.5);
-      const sdt = dt * speed, n = Math.ceil(sdt / (1 / 60) - 1e-6), h = sdt / n;
-      for (let i = 0; i < n; i++) { onEvents(stepBrawl(w, it, h)); it.pass = false; it.callMe = false; it.tackle = false; }
+      const sdt = held ? 0 : dt * speed, n = Math.max(1, Math.ceil(sdt / (1 / 60) - 1e-6)), h = sdt / n;
+      if (!held) for (let i = 0; i < n; i++) { onEvents(stepBrawl(w, it, h)); it.pass = false; it.callMe = false; it.tackle = false; }
     } else if (done) {
       doneT += dt;
       if (doneT > 1 && (raw.knock || raw.nav.ok)) location.reload();                   // A: again

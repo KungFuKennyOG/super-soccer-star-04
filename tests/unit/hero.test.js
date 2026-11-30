@@ -6,7 +6,8 @@ import { createBrawl, dirOf } from '../../rules/brawl/world.js';
 import { stepBrawl } from '../../rules/brawl/sim.js';
 import { bestPass, shotTarget } from '../../rules/brawl/kicks.js';
 import { judgeTackle } from '../../rules/brawl/fouls.js';
-import { HERO, heroScale, lookForYou, isHero } from '../../rules/brawl/hero.js';
+import { HERO, heroScale, lookForYou, isHero, wantsCut, cutSetPiece } from '../../rules/brawl/hero.js';
+import { startSetPiece } from '../../rules/brawl/setpiece.js';
 import { guideSpot } from '../../rules/brawl/fixed.js';
 import { rng } from '../../rules/looks.js';
 
@@ -54,18 +55,45 @@ test('you\'re a bit better: harder shots, tackles that win more, and theirs on y
   assert.ok(edge > plain * 1.15 && worse < plain * 0.75, `${worse} < ${plain} < ${edge}`);
 });
 
-test('dead time runs faster: the ball far away and nothing coming, or their set piece', () => {
+test('fast-forward is off unless switched on; then dead time runs faster', () => {
   const w = createBrawl({ n: 11, fixed: 9, hero: true });
   toPlay(w);
   const dir = dirOf(w, 'home'), you = w.byId.h9;
   Object.assign(you, { x: 0, z: dir * 30 });
   Object.assign(w.byId.a6, { x: 0, z: -dir * 30, vx: 0, vz: 0 }); w.owner = 'a6';
+  assert.equal(heroScale(w), 1, 'off by default');
+  w.ffwd = true;
   assert.equal(heroScale(w), HERO.fast);
   Object.assign(w.byId.a6, { z: dir * 20 });
   assert.equal(heroScale(w), 1, 'near you: real time');
   w.callT = 1; Object.assign(w.byId.a6, { z: -dir * 30 });
   assert.equal(heroScale(w), 1, 'calling for it: real time');
-  assert.equal(heroScale(createBrawl({ n: 11, fixed: 9, hero: false })), 1);
+  const real = createBrawl({ n: 11, fixed: 9, hero: false }); real.ffwd = true;
+  assert.equal(heroScale(real), 1);
+});
+
+test('a set piece someone else takes is a cut: everyone straight to their places', () => {
+  const w = createBrawl({ n: 11, fixed: 2, hero: true });
+  toPlay(w);
+  const ev = [], dir = dirOf(w, 'away');
+  startSetPiece(w, 'corner', 'away', { x: w.W, z: dir * w.L }, ev);
+  assert.ok(wantsCut(w));
+  assert.ok(cutSetPiece(w));
+  const taker = w.byId[w.sp.taker];
+  assert.ok(Math.hypot(taker.x - w.sp.x, taker.z - w.sp.z) < 2.5, 'the taker at the ball');
+  assert.ok(w.players.filter(p => p.line !== 'gk' && p.state === 'up').every(p => p.vx === 0 && p.vz === 0), 'outfield men standing');
+  let taken = false;
+  for (let i = 0; i < 60 * 4 && !taken; i++) taken = stepBrawl(w, {}, 1 / 60).some(e => e.type === 'pass' || e.type === 'shot');
+  assert.ok(taken, 'taken within 4 s of the cut');
+  // not yours to take, but yours: no cut
+  const y = createBrawl({ n: 11, fixed: 9, hero: true });
+  toPlay(y);
+  startSetPiece(y, 'free', 'home', { x: 0, z: 0 }, [], { taker: 'h9' });
+  assert.ok(!wantsCut(y));
+  const r = createBrawl({ n: 11, fixed: 9, hero: false });
+  toPlay(r);
+  startSetPiece(r, 'throw', 'away', { x: r.W, z: 0 }, []);
+  assert.ok(!wantsCut(r), 'realistic: no cut');
 });
 
 test('a forward waits on the last man\'s shoulder with his side on the ball, and stays up when they have it', () => {
