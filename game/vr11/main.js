@@ -1,0 +1,235 @@
+// 11 v 11 in VR (vr11.html): you are one player for the whole match, in first person, on a whole pitch in the
+// '04 look. The match is the flat-screen game's (rules/brawl/, played by the book: fouls, cards, offside, set
+// pieces, halves), with you fixed to one position (rules/brawl/fixed.js). Your teammates play the rest.
+//
+// Quest:   left stick run (the way you look) · left grip or stick click sprint · right stick turn
+//          right trigger: hold to power a shot, look where you want it, let go
+//          left trigger: on the ball, pass to the man you're looking toward; off it, call for the ball
+//          raise a hand above your head: call for the ball · A tackle (sprinting: a slide; on the ball: a
+//          shoulder) · X shows or hides your position ring
+// Browser: WASD run · mouse look · Shift sprint · hold click shoot · right click / E pass or call · Space tackle
+//          · N position ring
+// URL: ?home=ID&away=ID&pos=1..10&len=secs&wx=clear|rain|snow&play=1 (&scale=0.85 headset resolution)
+import * as THREE from 'three';
+import { setFullPitch } from '../ps2/arena.js';
+import { SIZES, GOAL2 } from '../../rules/brawl/tuning.js';
+import { createBrawl, clockText, dirOf } from '../../rules/brawl/world.js';
+import { stepBrawl } from '../../rules/brawl/sim.js';
+import { pickLine } from '../../rules/brawl/caster.js';
+import { bestPass } from '../../rules/brawl/kicks.js';
+import { guideSpot, positionOf } from '../../rules/brawl/fixed.js';
+import { byId, CLUBS, matchKit } from '../../rules/teams.js';
+import { readSetup, showSetup } from './setup.js';
+
+const $ = id => document.getElementById(id);
+const S = readSetup();
+if (!S.play) showSetup(S);
+else boot().catch(e => { console.error(e); $('load').textContent = `Couldn't start: ${e.message}`; });
+
+async function boot() {
+  // the stadium is built round the whole pitch: set it before any of the ground's modules load
+  setFullPitch(SIZES[11].halfW, SIZES[11].halfL);
+  const [{ createStage }, { vrSupported, enterVR }, { startLoop }, { buzz }, { buildStadium }, { venueFor }, { createWeather },
+    { dressSides, dressRef, createView }, { startAudio, sfx, audioOut }, { createControls }, { createHands }, { buildFeet2 },
+    { animate, placeModel }, { struck }, { createHud }, { groundTex }] = await Promise.all([
+    import('../../engine/stage.js'), import('../../engine/xr.js'), import('../../engine/loop.js'), import('../../engine/input.js'),
+    import('../ps2/stadium.js'), import('../grounds.js'), import('../ps2/weather.js'), import('../brawl/view.js'), import('../audio.js'),
+    import('../controls.js'), import('../ps2/hands.js'), import('../ps2/player.js'), import('../actors.js'), import('../strike.js'),
+    import('./hud.js'), import('../ps2/markers.js'),
+  ]);
+  const home = byId(S.home), away = byId(S.away), awayKit = matchKit(away, home);
+  const canvas = $('c');
+  const { renderer, scene, camera, rig } = createStage({ canvas, far: 460, antialias: true });
+  renderer.xr.setFramebufferScaleFactor(S.scale);
+
+  // the ground: the home side's (a club's own, a nation's national stadium)
+  const stadium = buildStadium(scene);
+  const v = venueFor(home, away, null, null, CLUBS.includes(home));
+  const fans = kit => [kit.shirt, kit.alt, kit.shorts, kit.trim, '#f2f1ea'];
+  stadium.setGround(v.recipe, fans(home.kit), fans(awayKit), v.share);
+  stadium.setWeather(S.wx);
+  const weather = createWeather(scene); weather.set(S.wx); weather.bright?.(stadium.weatherBright);
+
+  // the match, with you fixed to your position
+  const w = createBrawl({ n: 11, chaos: 0, real: S.len, fixed: S.pos });
+  const pos = positionOf(S.pos), youP = w.byId[w.fixed];
+  const models = dressSides(scene, w, home, away);
+  const refModel = dressRef(scene, [home.kit, awayKit]);
+  const view = createView(scene, w, models, refModel, null);
+  // you: only your boots and lower socks (the rest of your model is hidden), and your hands on the grips
+  const you = models[w.fixed], feet = buildFeet2(home.kit, 0);
+  scene.add(feet.root, feet.shadow);
+  const controls = createControls({ renderer, rig, canvas, isPlaying: () => true, onUnlock: () => {} });
+  const hands = createHands(renderer, rig); hands.setKit(home.kit);
+  const hud = createHud(camera, home, away, `#${youP.num}  ${pos.name}`);
+
+  // the ring on the grass where your position wants you (X / N hides it), and the gold one under the man a
+  // pass would go to
+  const flat = (color, size, op) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: groundTex(), color, transparent: true, opacity: op, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.renderOrder = 2; scene.add(m); return m;
+  };
+  const guide = flat('#ffffff', 2.6, 0.55), target = flat('#e2b23e', 1.8, 0.9);
+  let showGuide = true;
+
+  // ---- sound and the commentator ----
+  let clip = null;
+  function say(line) {
+    if (!hud.say(line) || !audioOut()) return;
+    if (clip) { clip.pause(); clip = null; }
+    if (line.id) { clip = new window.Audio(`game/assets/voice/${line.id}.mp3`); clip.volume = 0.9; clip.play().catch(() => {}); }
+  }
+  const NAMES = { free: 'FREE KICK', corner: 'CORNER', throw: 'THROW-IN', goalkick: 'GOAL KICK', penalty: 'PENALTY!' };
+  let done = false, doneT = 0;
+  function onEvents(ev) {
+    view.events(ev);
+    for (const e of ev) {
+      say(pickLine(e, w));
+      const mine = e.id === w.fixed;
+      switch (e.type) {
+        case 'kickoff':
+          sfx('whistle'); stadium.cheer(false);
+          if (e.half === 2 && w.clock > 0) { hud.banner('SECOND HALF', 1.6); turnToAttack(); }
+          break;
+        case 'whistle': sfx('whistle'); hud.banner(e.kind === 'penalty' ? 'PENALTY!' : 'FOUL', 1.6, e.by === w.fixed ? 'bad' : 'good'); break;
+        case 'card': hud.banner(e.color === 'red' ? (e.second ? 'SECOND YELLOW' : 'RED CARD') : 'YELLOW CARD', 2, e.id === w.fixed ? 'bad' : 'good', e.id === w.fixed ? 'That was you' : ''); if (e.color === 'red') stadium.ooh(); break;
+        case 'offside': sfx('whistle'); hud.banner('OFFSIDE', 1.6, e.id === w.fixed ? 'bad' : 'good'); break;
+        case 'halftime': sfx('whistle'); setTimeout(() => sfx('whistle'), 350); hud.banner('HALF TIME', 2.8, 'good', `${home.id} ${w.score.home} - ${w.score.away} ${away.id}`); break;
+        case 'setpiece': if (e.kind !== 'penalty' && !w.so) hud.banner(NAMES[e.kind], 1.2, 'good', e.taker === w.fixed ? 'Yours: pass or shoot to take it' : ''); break;
+        case 'shootout': sfx('whistle'); hud.banner('PENALTIES', 2.4); break;
+        case 'pen': if (e.scored) { sfx('net'); sfx('roar'); if (e.team === 'home') stadium.cheer(true); else stadium.theirs(); } else { sfx('post'); stadium.ooh(); } break;
+        case 'throw': sfx('pass', 0.3); break;
+        case 'pass': case 'clear':
+          sfx('pass', e.power || 0.5);
+          if (mine) { struck(feet, 'pass', ballDir(), e.power || 0.5); buzz('right', 0.4, 40); }
+          break;
+        case 'shot':
+          sfx('kick', e.power || 0.7); if (e.speed > 24) sfx('rise');
+          if (mine) { struck(feet, 'shot', ballDir(), e.power || 0.7); buzz('right', 0.5 + 0.5 * (e.power || 0.7), 70); }
+          break;
+        case 'received': if (mine) { sfx('touch'); buzz('both', 0.25, 30); } break;
+        case 'call': sfx('whistle', 0.35); buzz('left', 0.3, 40); break;
+        case 'answered': hud.banner('ON ITS WAY', 0.9, 'good'); break;
+        case 'tackled': sfx('touch'); if (mine || e.by === w.fixed) buzz('both', 0.6, 60); if (e.by === w.fixed) hud.banner('WON IT', 0.9, 'good'); break;
+        case 'saved': case 'post': sfx('post'); stadium.ooh(); break;
+        case 'goal': {
+          sfx('net'); sfx('roar');
+          const b = w.ball; if (b.z < 0) stadium.netHit(b.x, b.y); else stadium.netHitFar(b.x, b.y);
+          if (e.team === 'home') { stadium.cheer(true); buzz('both', 0.8, 220); } else stadium.theirs();
+          const yours = e.by === w.fixed;
+          hud.banner(e.own ? 'OWN GOAL!' : yours ? 'YOU SCORED!' : 'GOAL!', 2.6, e.team === 'home' ? 'good' : 'bad', `${home.id} ${w.score.home} - ${w.score.away} ${away.id}`);
+          break;
+        }
+        case 'fulltime': {
+          done = true; doneT = 0; sfx('whistle');
+          const pens = e.pens ? `\n${e.pens.home} - ${e.pens.away} on penalties` : '';
+          hud.banner('FULL TIME', 9999, 'good', `${home.id} ${w.score.home} - ${w.score.away} ${away.id}${pens}\nA: play again  ·  B: menu`);
+          break;
+        }
+      }
+    }
+  }
+  const ballDir = () => { const b = w.ball, h = Math.hypot(b.vx, b.vz) || 1; return { x: b.vx / h, z: b.vz / h }; };
+
+  // ---- where you look ----
+  const head = new THREE.Vector3(), look = new THREE.Vector3();
+  function headPose() { camera.getWorldPosition(head); camera.getWorldDirection(look); }
+  // face the way your side attacks (kick-off, second half): turn the rig so your head looks down the pitch
+  function turnToAttack() {
+    headPose();
+    const want = dirOf(w, 'home') < 0 ? 0 : Math.PI;            // yaw 0 looks down -z
+    const now = Math.atan2(-look.x, -look.z);
+    rig.rotation.y += want - now;
+  }
+  // a shot goes where you look on their goal line; looking anywhere else, the middle
+  function aimX() {
+    const gz = dirOf(w, 'home') * w.L;
+    if (Math.abs(look.z) < 0.15 || Math.sign(look.z) !== Math.sign(gz - head.z)) return 0;
+    const t = (gz - head.z) / look.z, x = head.x + look.x * t;
+    return Math.max(-1.1, Math.min(1.1, x / (GOAL2.halfW - 0.45)));
+  }
+
+  // ---- input → the sim's input for you ----
+  let passWas = false, raisedWas = false;
+  const ringKey = { was: false };
+  function input(raw, dt) {
+    headPose();
+    // the stick runs the way you look (yaw only)
+    const yaw = Math.atan2(-look.x, -look.z), fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    const mv = { x: fx * raw.move.y + rx * raw.move.x, z: fz * raw.move.y + rz * raw.move.x };
+    const onBall = w.owner === w.fixed;
+    const passEdge = raw.pass && !passWas; passWas = raw.pass;
+    // a raised fist 14 cm over your eyes calls for it (lower it to call again)
+    let raised = false;
+    if (raw.vr) { const hi = hands.highest(camera.position.y); raised = !!hi && hi.dy > 0.14; }
+    const callEdge = raised && !raisedWas; raisedWas = raised;
+    const lh = Math.hypot(look.x, look.z) || 1;
+    return {
+      move: mv, sprint: raw.sprint,
+      shoot: raw.shoot, aimX: aimX(),
+      pass: passEdge && onBall, passAim: { x: look.x / lh, z: look.z / lh },
+      callMe: (passEdge && !onBall) || callEdge,
+      tackle: raw.knock,
+    };
+  }
+
+  // ---- start: enter VR (a click), or play in the browser ----
+  const vrOk = await vrSupported();
+  $('load').hidden = true; $('start').hidden = false;
+  $('goVR').disabled = !vrOk; if (!vrOk) $('goVR').textContent = 'VR not available here';
+  let started = false;
+  const begin = () => { started = true; $('start').hidden = true; startAudio(); turnToAttack(); };
+  $('goVR').onclick = async () => { try { await enterVR(renderer); begin(); } catch (e) { $('vrnote').textContent = `The headset said no: ${e.message}`; } };
+  $('goBrowser').onclick = () => { begin(); controls.desk.lock(); $('keys').hidden = false; };
+  canvas.addEventListener('click', () => { if (started && !renderer.xr.isPresenting) controls.desk.lock(); });
+
+  // ---- the frame ----
+  let t = 0, draw = true;
+  const loop = startLoop(renderer, (dt) => {
+    t += dt;
+    const raw = controls.read();
+    if (raw.vr) rig.rotation.y -= raw.turn * 2.4 * dt;
+    else { controls.desk.yaw -= raw.turn * 2.2 * dt; camera.position.set(0, 1.72, 0); camera.rotation.set(controls.desk.pitch, controls.desk.yaw, 0); }
+    if (raw.skip || (!raw.vr && controls.desk.keys.KeyN && !ringKey.was)) showGuide = !showGuide;
+    ringKey.was = !!controls.desk.keys.KeyN;
+
+    if (started && !done) {
+      const it = input(raw, dt);
+      const n = Math.ceil(dt / (1 / 60) - 1e-6), h = dt / n;
+      for (let i = 0; i < n; i++) { onEvents(stepBrawl(w, it, h)); it.pass = false; it.callMe = false; it.tackle = false; }
+    } else if (done) {
+      doneT += dt;
+      if (doneT > 1 && (raw.knock || raw.nav.ok)) location.reload();                   // A: again
+      if (doneT > 1 && (raw.drag || raw.nav.back)) location.href = location.pathname + location.search.replace(/[?&]play=1/, '');   // B: menu
+    }
+
+    // the rig under your player's head (the headset's own offset in the room taken out)
+    const c = Math.cos(rig.rotation.y), s = Math.sin(rig.rotation.y);
+    const hx = raw.vr ? camera.position.x * c + camera.position.z * s : 0, hz = raw.vr ? -camera.position.x * s + camera.position.z * c : 0;
+    rig.position.set(youP.x - hx, 0, youP.z - hz);
+
+    view.update(dt, t);
+    you.root.visible = you.shadow.visible = false;
+    // your boots face where you run, else where you look
+    placeModel(feet, youP);
+    const sp = Math.hypot(youP.vx, youP.vz);
+    feet.root.rotation.y = sp > 0.5 ? Math.atan2(youP.vx, youP.vz) : Math.atan2(look.x, look.z);
+    feet.root.visible = feet.shadow.visible = youP.state === 'up' || youP.state === 'getup';
+    animate(feet, youP, dt, t, false, false, w.ball, w.owner === w.fixed && !youP.holding);
+
+    const g = guideSpot(w);
+    guide.visible = showGuide && !!g && w.phase === 'play' && Math.hypot(g.x - youP.x, g.z - youP.z) > 2.5;
+    if (guide.visible) guide.position.set(g.x, 0.03, g.z);
+    const q = w.owner === w.fixed && w.phase === 'play' ? bestPass(w, youP, { x: look.x, z: look.z }) : null;
+    target.visible = !!q;
+    if (q) target.position.set(q.x, 0.035, q.z);
+
+    stadium.update(dt, t, w.ball);
+    headPose(); weather.update(t, head);
+    hud.update(dt, w, clockText(w), w.charge || 0);
+    if (raw.vr) hands.update();
+    if (draw) renderer.render(scene, camera);
+  });
+
+  window.vr11 = { w, models, camera, rig, renderer, stadium, loop, hud, step: (dt, d = true) => { draw = d; if (loop.step) loop.step(dt); draw = true; } };      // for tools and the console
+}

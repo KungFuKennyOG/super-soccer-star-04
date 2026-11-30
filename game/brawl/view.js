@@ -142,7 +142,7 @@ export function createView(scene, w, models, refModel = null, fx = null) {
       // and a throw-in's between the thrower's palms
       if (gk && gk.throwing && throwInBall(models[gk.id], held)) ball.mesh.position.copy(held);
       const you = w.byId[w.ctrl];
-      arrow.visible = !!you && you.state !== 'air' && !w.demo;
+      arrow.visible = !!you && you.state !== 'air' && !w.demo && !w.fixed;      // (VR 11 v 11: you're behind your own eyes)
       if (arrow.visible) arrow.position.set(you.x, 2.75 + Math.sin(t * 6) * 0.08, you.z);
     },
     faceArrow(camera) { arrow.quaternion.copy(camera.quaternion); },

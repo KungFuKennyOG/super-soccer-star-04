@@ -108,8 +108,8 @@ export function stepSetPiece(w, dt, input, ev, rnd = Math.random) {
   const sp = w.sp, p = w.byId[sp.taker];
   sp.t += dt;
   if (!p || !isUp(p)) { sp.taker = chooseTaker(w, sp.kind, sp.team, sp); sp.stage = 'walk'; return; }
-  const yours = sp.team === 'home' && !input.auto && sp.kind !== 'goalkick';
-  if (yours) w.ctrl = p.id;
+  const yours = sp.team === 'home' && !input.auto && sp.kind !== 'goalkick' && (!w.fixed || sp.taker === w.fixed);
+  if (yours && !w.fixed) w.ctrl = p.id;
   const d = aimDir(w, sp);
   if (sp.stage === 'walk') {
     const s = standSpot(w, sp);
@@ -220,7 +220,7 @@ function penaltyKeeper(w, sp, p, plan, input, rnd) {
   if (!gk) return;
   const g = goalOf(w, sp), t = shotTarget(w, p, plan.power, plan.aimX, plan.held, g);
   const mx = input && input.move ? input.move.x : 0;
-  const side = gk.team === 'home' && !(input && input.auto)
+  const side = gk.team === 'home' && !w.fixed && !(input && input.auto)
     ? (Math.abs(mx) > 0.3 ? Math.sign(mx) : 0)
     : (() => { const r = rnd(); return r < 0.42 ? -1 : r < 0.84 ? 1 : 0; })();
   const right = side === 0 ? Math.abs(t.x) < 1.1 : Math.sign(t.x) === side && Math.abs(t.x) > 0.6;

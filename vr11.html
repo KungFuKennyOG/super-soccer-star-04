@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Super Soccer Star '04 · 11 v 11 VR</title>
+<!-- 11 v 11 in VR: you're one player all match, first person, on a whole pitch. game/vr11/main.js runs it, the
+     match is rules/brawl/ by the book with you fixed to a position (rules/brawl/fixed.js).
+     ?home=ID&away=ID&pos=1..10&len=secs&wx=clear|rain|snow&play=1 (&scale=0.85: headset resolution). -->
+<style>
+:root{--maroonHi:#962c25;--maroonLo:#6e1c19;--gold:#e2b23e;--row:rgba(10,10,12,.82);--line:rgba(230,230,230,.9);
+  --sans:Roboto,Inter,"Helvetica Neue",Arial,"Liberation Sans",sans-serif;color-scheme:dark}
+html,body{height:100%;margin:0;background:#000;color:#fff;font-family:var(--sans);overflow:hidden}
+[hidden]{display:none!important}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(180deg,#000 0 14vh,#2a3238 14vh,#3c5a2e 86vh,#000 86vh)}
+.box{min-width:360px;max-width:520px;padding:22px 28px;background:var(--row);outline:2px solid var(--line)}
+.box h1{margin:0 0 4px;font-weight:900;font-size:28px}.box h1 b{color:var(--gold)}
+.box p{margin:0 0 14px;color:#dcdcdc;font-size:14px;line-height:1.5}
+.row{display:flex;justify-content:space-between;align-items:center;gap:18px;margin:8px 0}
+.row label{font-weight:700;font-size:15px}
+select{font:600 15px var(--sans);padding:6px 8px;background:#111;color:#fff;border:1px solid var(--line);min-width:220px}
+button{display:block;width:100%;margin-top:12px;padding:12px;font:800 16px var(--sans);color:#fff;cursor:pointer;
+  background:var(--row);border:2px solid var(--line)}
+button:hover:not(:disabled),button:focus-visible{background:linear-gradient(180deg,var(--maroonHi),var(--maroonLo));outline:none}
+button:disabled{color:#888;cursor:not-allowed}
+.keys{margin-top:14px;font-size:12.5px;color:#bbb;line-height:1.6}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px;background:#000}
+#keys{position:fixed;left:0;right:0;bottom:10px;text-align:center;font-size:12px;color:#ddd;text-shadow:0 1px 2px #000}
+a{color:var(--gold)}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="load">Building the stadium and 22 players…</div>
+<div class="panel" id="setup" hidden><div class="box">
+  <h1>11 V 11 <b>VR</b></h1>
+  <p>You're one player for the whole match. Your teammates play the rest: call for the ball, keep your position, win it back.</p>
+  <div class="row"><label for="sHome">Your team</label><select id="sHome"></select></div>
+  <div class="row"><label for="sAway">Opponent</label><select id="sAway"></select></div>
+  <div class="row"><label for="sPos">Your position</label><select id="sPos"></select></div>
+  <div class="row"><label for="sLen">Match length</label><select id="sLen"></select></div>
+  <div class="row"><label for="sWx">Weather</label><select id="sWx"><option value="clear">Clear</option><option value="rain">Rain</option><option value="snow">Snow</option></select></div>
+  <button id="sGo">TO THE STADIUM</button>
+  <div class="keys">
+    Quest: left stick run · left grip sprint · right stick turn · right trigger shoot (hold, look where) · left trigger pass to the man you look toward,
+    or without the ball call for it · raise a hand to call · A tackle (sprinting: slide) · X your position ring<br>
+    Browser: WASD · mouse · Shift sprint · hold click shoot · right click / E pass or call · Space tackle · N ring<br>
+    <a href="index.html">Back to 3 v 3</a>
+  </div>
+</div></div>
+<div class="panel" id="start" hidden><div class="box">
+  <h1>READY</h1><p>Put the headset on and press Enter VR.</p>
+  <button id="goVR">ENTER VR</button><button id="goBrowser">PLAY IN BROWSER</button>
+  <p id="vrnote"></p>
+</div></div>
+<p id="keys" hidden>WASD run · mouse look · Shift sprint · hold click shoot · right click / E pass or call · Space tackle · N ring</p>
+<script type="module" src="game/vr11/main.js"></script>
+</body>
+</html>

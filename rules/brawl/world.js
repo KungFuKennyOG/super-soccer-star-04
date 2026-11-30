@@ -2,6 +2,7 @@
 // kick-off; where each man's slot in the shape is as the ball moves. Pure.
 import { SIZES, CLOCK } from './tuning.js';
 import { newBall } from './ball.js';
+import { fixPlayer } from './fixed.js';
 
 // Which way a side attacks in z (home toward -z), and where its own goal line is.
 // Which way a side attacks in z: home toward -z in the first half, the other way after half time.
@@ -11,7 +12,7 @@ export const other = team => (team === 'home' ? 'away' : 'home');
 
 // n: 6 or 11. chaos: 0 is plain football (a tackle wins the ball, nobody leaves the ground); above 0 the
 // brawl, where hits send men flying, this much further (1 robust). real: how long the match lasts (s).
-export function createBrawl({ n = 11, chaos = 0, real = CLOCK.real, knockout = false } = {}) {
+export function createBrawl({ n = 11, chaos = 0, real = CLOCK.real, knockout = false, fixed = null } = {}) {
   const S = SIZES[n] || SIZES[11];
   const w = {
     n, W: S.halfW, L: S.halfL, shape: S.shape, chaos: chaos || 1, brawl: chaos > 0, real, knockout, half: 1, firstKick: 'home',
@@ -30,6 +31,7 @@ export function createBrawl({ n = 11, chaos = 0, real = CLOCK.real, knockout = f
     w.players.push(p); w.byId[p.id] = p;
   });
   kickoff(w, 'home');
+  if (fixed != null) fixPlayer(w, fixed);
   return w;
 }
 

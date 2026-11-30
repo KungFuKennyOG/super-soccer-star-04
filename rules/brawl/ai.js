@@ -9,6 +9,7 @@ import { offsideLine } from './offside.js';
 import { dirOf, shapeSpot } from './world.js';
 import { bestPass, passTo, shoot, shotChance } from './kicks.js';
 import { startLunge, isUp } from './hits.js';
+import { answerCall } from './fixed.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -73,6 +74,7 @@ export function think(w, p, dt, ev, rnd = Math.random) {
 function carry(w, p, dt, ev, rnd) {
   const dir = dirOf(w, p.team), gz = dir * w.L;
   p.think -= dt;
+  if (p.think <= 0.15 && answerCall(w, p, ev)) return { x: p.vx, z: p.vz };      // you called for it (rules/brawl/fixed.js)
   const foes = w.players.filter(o => o.team !== p.team && isUp(o));
   // the nearest man in front of him (one behind him isn't stopping him going forward)
   const near = foes.reduce((m, o) => ((o.z - p.z) * dir > -0.8 ? Math.min(m, dist(o, p)) : m), 99);

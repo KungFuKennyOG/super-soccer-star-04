@@ -21,6 +21,7 @@ import { createRef, refEvents, stepRef, refSignals } from './referee.js';
 import { stepChaos, dodge, spendOnSuper } from './chaos.js';
 import { CHAOS } from './tuning.js';
 import { strideRate } from '../dribble.js';
+import { callForBall, answerCall } from './fixed.js';
 
 const NONE = { move: { x: 0, z: 0 } };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -32,6 +33,8 @@ export function stepBrawl(w, input = NONE, dt = 1 / 60, rnd = Math.random) {
   clock(w, dt, ev, rnd);
   if (w.noTouch.t > 0) w.noTouch.t -= dt;
   if (w.pass) { w.pass.t += dt; if (w.pass.t > 3) w.pass = null; }
+  if (w.callT > 0) w.callT -= dt;
+  if (w.fixed && input.callMe && !input.auto) callForBall(w, ev);
 
   const live = w.phase === 'play' || w.phase === 'setpiece';
   if (w.phase !== 'shootout') pickCtrl(w, input, ev);
@@ -66,7 +69,7 @@ function clock(w, dt, ev, rnd) {
     w.phase = 'play';
     const tk = w.byId[w.taker];
     if (tk) { w.owner = tk.id; w.lastTeam = tk.team; }
-    if (w.kickoffTeam === 'home' && tk) w.ctrl = tk.id;
+    if (w.kickoffTeam === 'home' && tk && !w.fixed) w.ctrl = tk.id;
     ev.push({ type: 'kickoff', team: w.kickoffTeam, half: w.half });
   } else if (w.phase === 'goal') {
     if ((w.phaseT -= dt) <= 0) kickoff(w, w.next);
@@ -134,13 +137,14 @@ function yours(w, p, it, dt, ev) {
   const top = (onBall ? (it.sprint ? RUN.dribbleSprint : RUN.dribble) : (it.sprint ? RUN.sprint : RUN.run)) * (p.boost > 0 ? CHAOS.dodge.by : 1);
   const aim = m > 0.2 ? { x: mv.x, z: mv.z } : { x: p.fx, z: p.fz };
   if (w.phase === 'play') {
-    if (onBall && it.pass) { const q = bestPass(w, p, aim); if (q) passTo(w, p, q, ev); else kickBall(w, p, aim.x * 18, 2, aim.z * 18, 'pass', ev, null, 0.6); }
+    const pa = it.passAim || aim;          // VR: the way you look
+    if (onBall && it.pass) { const q = bestPass(w, p, pa); if (q) passTo(w, p, q, ev); else kickBall(w, p, pa.x * 18, 2, pa.z * 18, 'pass', ev, null, 0.6); }
     if (onBall && it.shoot) w.charge = (w.charge || 0) + dt;
     else if (w.charge) {
       if (onBall) {
         // let go on a full bar (and before it's overcooked) with a favour in hand: it goes on a super shot
         const held = w.charge, sup = w.brawl && held >= KICK.maxHold && held <= KICK.overHold && spendOnSuper(w, p.team);
-        shoot(w, p, Math.min(1, held / KICK.maxHold), mv.x * 1.3, ev, held, undefined, sup);
+        shoot(w, p, Math.min(1, held / KICK.maxHold), it.aimX ?? mv.x * 1.3, ev, held, undefined, sup);
       }
       w.charge = 0;
     }
@@ -153,6 +157,7 @@ function yours(w, p, it, dt, ev) {
 
 // Which home man you are: the one on the ball, the one a pass is going to, or (switch) the nearest the ball.
 function pickCtrl(w, it, ev) {
+  if (w.fixed) { w.ctrl = w.fixed; return; }                                  // 11 v 11 in VR: you're one man all match (rules/brawl/fixed.js)
   if (w.sp && w.sp.team === 'home' && w.sp.kind !== 'goalkick') return;       // the set piece's taker (setpiece.js)
   const car = w.owner && w.byId[w.owner], cur = w.byId[w.ctrl];
   let to = null;
@@ -206,6 +211,7 @@ function celebrate(w, p) {
 function distribute(w, p, dt, ev, rnd) {
   p.holdT = (p.holdT || 0) + dt;
   if (p.holdT < BRAIN.keepHold) return;
+  if (answerCall(w, p, ev)) { p.holding = false; p.holdT = 0; return; }        // you called for it
   const q = bestPass(w, p);
   if (q && rnd() < 0.85) passTo(w, p, q, ev);
   else {
