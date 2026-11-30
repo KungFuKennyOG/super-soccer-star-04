@@ -6,25 +6,26 @@
 const GOLD = '#e8b530', INK = '#15161a', W = '#ffffff';
 
 // shape: shield | arch | round | diamond | hex | pennant | banner.  field: solid | halves | diag | quarters | base |
-// band | hoops | chevrons, in colours a (and b).  edge: the border.  emblem, in `ink`.
+// band | hoops | chevrons, in colours a (and b).  edge: the border.  emblem, in `ink`.  extra: the dressing round it
+// at menu size (laurel | ribbon | rays); a shirt's small badge is the bare crest.
 export const CRESTS = {
-  MAD: { shape: 'diamond', field: 'solid', a: W, edge: '#2b2f6b', emblem: 'sun', ink: '#d9a92e' },
-  BAR: { shape: 'hex', field: 'diag', a: '#1d3f94', b: '#9a1c3c', edge: GOLD, emblem: 'compass', ink: GOLD },
-  MUN: { shape: 'pennant', field: 'base', a: '#d00027', b: '#162a6b', edge: W, emblem: 'peaks', ink: W },
-  MRB: { shape: 'banner', field: 'quarters', a: '#c4161c', b: INK, edge: W, emblem: 'flame', ink: W },
+  MAD: { shape: 'diamond', field: 'solid', a: W, edge: '#2b2f6b', emblem: 'sun', ink: '#d9a92e', extra: 'laurel' },
+  BAR: { shape: 'hex', field: 'diag', a: '#1d3f94', b: '#9a1c3c', edge: GOLD, emblem: 'compass', ink: GOLD, extra: 'rays' },
+  MUN: { shape: 'pennant', field: 'base', a: '#d00027', b: '#162a6b', edge: W, emblem: 'peaks', ink: W, extra: 'ribbon' },
+  MRB: { shape: 'banner', field: 'quarters', a: '#c4161c', b: INK, edge: W, emblem: 'cathedral', ink: W },
   MAN: { shape: 'round', field: 'solid', a: '#d0101e', edge: INK, emblem: 'gear', ink: W },
-  LIV: { shape: 'arch', field: 'solid', a: '#c8102e', edge: W, emblem: 'anchor', ink: W },
+  LIV: { shape: 'arch', field: 'solid', a: '#c8102e', edge: W, emblem: 'anchor', ink: W, extra: 'rays' },
   LDR: { shape: 'round', field: 'base', a: '#db0007', b: W, edge: '#7c0004', emblem: 'bridge', ink: W },
-  LDB: { shape: 'diamond', field: 'solid', a: '#034694', edge: W, emblem: 'waves', ink: W },
-  TUR: { shape: 'arch', field: 'chevrons', a: INK, b: W, edge: INK, emblem: 'star', ink: GOLD },
+  LDB: { shape: 'diamond', field: 'solid', a: '#034694', edge: W, emblem: 'waves', ink: W, extra: 'rays' },
+  TUR: { shape: 'arch', field: 'base', a: INK, b: W, edge: GOLD, emblem: 'spire', ink: GOLD, extra: 'laurel' },
   MBB: { shape: 'pennant', field: 'halves', a: '#0a3ea0', b: INK, edge: GOLD, emblem: 'tower', ink: GOLD },
-  DOR: { shape: 'hex', field: 'solid', a: '#fde100', edge: INK, emblem: 'bolt', ink: INK },
-  PAR: { shape: 'shield', field: 'band', a: '#0b2a5b', b: '#d2122e', edge: W, emblem: 'stars3', ink: W },
-  AMS: { shape: 'diamond', field: 'band', a: W, b: '#d2122e', edge: '#d2122e', emblem: 'sails', ink: INK },
+  DOR: { shape: 'hex', field: 'solid', a: '#fde100', edge: INK, emblem: 'tools', ink: INK, extra: 'ribbon' },
+  PAR: { shape: 'shield', field: 'band', a: '#0b2a5b', b: '#d2122e', edge: W, emblem: 'gate', ink: W, extra: 'laurel' },
+  AMS: { shape: 'diamond', field: 'band', a: W, b: '#d2122e', edge: '#d2122e', emblem: 'sails', ink: INK, extra: 'ribbon' },
   PRT: { shape: 'arch', field: 'halves', a: '#1f3e93', b: W, edge: GOLD, emblem: 'boat', ink: GOLD },
   LIS: { shape: 'hex', field: 'solid', a: '#c8102e', edge: W, emblem: 'sunrise', ink: W },
-  GLA: { shape: 'round', field: 'hoops', a: '#0a7a3c', b: W, edge: '#0a7a3c', emblem: 'tree', ink: GOLD },
-  IST: { shape: 'pennant', field: 'halves', a: '#f6b81a', b: '#b5121b', edge: '#7a0c12', emblem: 'dome', ink: W },
+  GLA: { shape: 'round', field: 'hoops', a: '#0a7a3c', b: W, edge: '#0a7a3c', emblem: 'tree', ink: GOLD, extra: 'laurel' },
+  IST: { shape: 'pennant', field: 'halves', a: '#f6b81a', b: '#b5121b', edge: '#7a0c12', emblem: 'dome', ink: W, extra: 'ribbon' },
 };
 export const hasCrest = id => !!CRESTS[id];
 export const CREST_W = 0.82;                      // a crest's box is this wide for every unit of height
@@ -59,6 +60,10 @@ const stroke = (c, w, fn) => { c.lineWidth = w; c.lineCap = c.lineJoin = 'round'
 // Each emblem is drawn about (0, 0.5), about 0.4 across, in the current fill and stroke colour.
 const EMBLEMS = {
   star: c => starAt(c, 0, 0.2, 0.15),
+  spire: c => { poly(c, [[-0.17, 0.66], [-0.17, 0.58], [-0.11, 0.58], [-0.09, 0.47], [-0.035, 0.4], [-0.02, 0.3], [0, 0.12], [0.02, 0.3], [0.035, 0.4], [0.09, 0.47], [0.11, 0.58], [0.17, 0.58], [0.17, 0.66]]); },
+  gate: c => { c.fillRect(-0.2, 0.26, 0.4, 0.1); c.fillRect(-0.23, 0.36, 0.46, 0.035); c.fillRect(-0.19, 0.39, 0.1, 0.3); c.fillRect(0.09, 0.39, 0.1, 0.3); stroke(c, 0.04, () => c.arc(0, 0.52, 0.09, Math.PI, 0)); c.fillRect(-0.24, 0.69, 0.48, 0.035); },
+  cathedral: c => { poly(c, [[-0.24, 0.7], [-0.24, 0.42], [-0.2, 0.3], [-0.16, 0.42], [-0.12, 0.38], [-0.08, 0.24], [-0.04, 0.34], [0, 0.14], [0.04, 0.34], [0.08, 0.24], [0.12, 0.38], [0.16, 0.42], [0.2, 0.3], [0.24, 0.42], [0.24, 0.7], [0.05, 0.7], [0.05, 0.58], [0, 0.5], [-0.05, 0.58], [-0.05, 0.7]]); },
+  tools: c => { stroke(c, 0.05, () => { c.moveTo(-0.17, 0.7); c.lineTo(0.13, 0.32); c.moveTo(0.17, 0.7); c.lineTo(-0.13, 0.32); }); c.save(); c.translate(0.13, 0.32); c.rotate(0.9); c.fillRect(-0.11, -0.05, 0.22, 0.1); c.restore(); stroke(c, 0.055, () => { c.moveTo(-0.27, 0.36); c.quadraticCurveTo(-0.15, 0.2, 0.02, 0.24); }); },
   sun: c => { c.beginPath(); c.arc(0, 0.5, 0.1, 0, 7); c.fill(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; stroke(c, 0.045, () => { c.moveTo(Math.cos(a) * 0.15, 0.5 + Math.sin(a) * 0.15); c.lineTo(Math.cos(a) * 0.24, 0.5 + Math.sin(a) * 0.24); }); } },
   compass: c => { poly(c, [[0, 0.2], [0.055, 0.445], [0.22, 0.5], [0.055, 0.555], [0, 0.8], [-0.055, 0.555], [-0.22, 0.5], [-0.055, 0.445]]); },
   peaks: c => { poly(c, [[-0.3, 0.66], [-0.1, 0.3], [0.02, 0.5], [0.12, 0.38], [0.3, 0.66]]); },
@@ -77,23 +82,49 @@ const EMBLEMS = {
   dome: c => { c.beginPath(); c.arc(0, 0.5, 0.16, Math.PI, 0); c.closePath(); c.fill(); c.fillRect(-0.02, 0.22, 0.04, 0.14); c.fillRect(-0.2, 0.5, 0.4, 0.05); c.fillRect(-0.3, 0.3, 0.05, 0.25); c.fillRect(0.25, 0.3, 0.05, 0.25); },
 };
 
+// The dressing round a crest at menu size, in gold: drawn in the same box, the crest itself a little smaller inside it.
+const DRESS = {
+  // a sunburst behind it
+  rays: c => { c.fillStyle = GOLD; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, w = 0.075; poly(c, [[Math.cos(a - w) * 0.3, 0.5 + Math.sin(a - w) * 0.3], [Math.cos(a) * (i % 2 ? 0.5 : 0.56), 0.5 + Math.sin(a) * (i % 2 ? 0.5 : 0.56)], [Math.cos(a + w) * 0.3, 0.5 + Math.sin(a + w) * 0.3]]); } },
+  // two sprigs up its sides from the foot
+  laurel: c => { for (const sx of [-1, 1]) { c.save(); c.scale(sx, 1); c.strokeStyle = GOLD; stroke(c, 0.022, () => c.arc(0, 0.46, 0.5, 0.55 * Math.PI, 0.98 * Math.PI)); c.fillStyle = GOLD; for (let i = 0; i < 4; i++) { const a = (0.6 + i * 0.105) * Math.PI, x = Math.cos(a) * 0.5, y = 0.46 + Math.sin(a) * 0.5; for (const out of [1, -1]) { c.save(); c.translate(x, y); c.rotate(a + Math.PI / 2 + out * 0.7); c.beginPath(); c.ellipse(0, -0.07, 0.032, 0.08, 0, 0, 7); c.fill(); c.restore(); } } c.restore(); } },
+  // a blank scroll across its foot, with a star (drawn over the crest)
+  ribbon: c => { c.fillStyle = '#9c7412'; poly(c, [[-0.41, 0.8], [-0.5, 0.78], [-0.46, 0.855], [-0.5, 0.93], [-0.36, 0.95]]); poly(c, [[0.41, 0.8], [0.5, 0.78], [0.46, 0.855], [0.5, 0.93], [0.36, 0.95]]);
+    c.fillStyle = GOLD; c.beginPath(); c.moveTo(-0.42, 0.78); c.quadraticCurveTo(0, 0.86, 0.42, 0.78); c.lineTo(0.42, 0.92); c.quadraticCurveTo(0, 1, -0.42, 0.92); c.closePath(); c.fill(); c.lineWidth = 0.018; c.strokeStyle = 'rgba(0,0,0,0.75)'; c.stroke();
+    c.fillStyle = INK; starAt(c, 0, 0.895, 0.045); starAt(c, -0.2, 0.875, 0.028); starAt(c, 0.2, 0.875, 0.028); },
+};
+
 // Paints club `id`'s crest h tall with its top left at (x, y). Returns its width (0 if the club has none).
+// From 40 px up it is dressed (the club's `extra`); under that, as on a shirt, it is the bare crest.
 export function paintCrest(ctx, id, x, y, h) {
   const d = CRESTS[id];
   if (!d) return 0;
+  const dress = h >= 40 ? d.extra : null;
   ctx.save();
   ctx.translate(x + h * CREST_W / 2, y); ctx.scale(h, h);
+  if (dress && dress !== 'ribbon') { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 0.02 * h; DRESS[dress](ctx); ctx.restore(); }
+  ctx.save();
+  if (dress) { const k = dress === 'ribbon' ? 0.86 : 0.8; ctx.translate(0, dress === 'ribbon' ? 0.02 : 0.5 * (1 - k)); ctx.scale(k, k); }
   ctx.save(); outline(ctx, d.shape); ctx.clip();
   field(ctx, d);
   // the emblem, with a thin dark edge so it reads on any field
   ctx.fillStyle = ctx.strokeStyle = 'rgba(0,0,0,0.5)';
   ctx.save(); ctx.translate(0.012, 0.016); EMBLEMS[d.emblem](ctx); ctx.restore();
   ctx.fillStyle = ctx.strokeStyle = d.ink; EMBLEMS[d.emblem](ctx);
+  // light from the top left, flat: a shade across the lower right
+  const g = ctx.createLinearGradient(-0.41, 0, 0.41, 1); g.addColorStop(0, 'rgba(255,255,255,0.1)'); g.addColorStop(0.5, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.2)');
+  ctx.fillStyle = g; ctx.fillRect(-0.5, 0, 1, 1);
   ctx.restore();
-  // the border: the edge colour inside a thin dark line
+  // the border: the edge colour with a pinstripe inside it, in a thin dark line
   ctx.lineJoin = 'round';
-  ctx.save(); outline(ctx, d.shape); ctx.clip(); outline(ctx, d.shape); ctx.lineWidth = 0.14; ctx.strokeStyle = d.edge; ctx.stroke(); ctx.restore();
+  ctx.save(); outline(ctx, d.shape); ctx.clip();
+  outline(ctx, d.shape); ctx.lineWidth = 0.19; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.stroke();
+  outline(ctx, d.shape); ctx.lineWidth = 0.15; ctx.strokeStyle = d.edge; ctx.stroke();
+  if (h >= 40) { outline(ctx, d.shape); ctx.lineWidth = 0.075; ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.stroke(); outline(ctx, d.shape); ctx.lineWidth = 0.055; ctx.strokeStyle = d.edge; ctx.stroke(); }
+  ctx.restore();
   outline(ctx, d.shape); ctx.lineWidth = 0.025; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.stroke();
+  ctx.restore();
+  if (dress === 'ribbon') DRESS.ribbon(ctx);
   ctx.restore();
   return h * CREST_W;
 }
