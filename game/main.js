@@ -27,6 +27,7 @@ import { beaten } from './beaten.js';
 import { createSquads } from './squad.js';
 import { createMenus, LENGTHS } from './menus.js';
 import { renderBackdrop } from './ps2/menuscene.js';
+import { setAccent } from './ps2/ui.js';
 import { createCeremony } from './trophy.js';
 import { createHands } from './ps2/hands.js';
 import { venueFor } from './grounds.js';
@@ -125,7 +126,7 @@ function openMenu(screen, data, at = 0) {
   training.stop(world); weather.set('clear');
   if (!renderer.xr.isPresenting) { desk.pitch = 0; if (document.pointerLockElement) document.exitPointerLock(); }
   playMusic('menu');
-  menus.backdrop(game.picked ? game.team : byId('MUN'));   // the picture behind the menus wears your team's kit once you've picked one
+  menus.team(game.picked ? game.team : null);   // the menus wear your team's colour, and its player stands beside them, once you've picked one
   menus.open(screen, ['mode', 'settings'].includes(screen) ? { settings } : data, at);
 }
 const teamsForMode = kind => (kind === 'attack' ? ALL : teamsFor(kind));
@@ -182,6 +183,7 @@ function setStage(level, wx) {
 const fans = kit => [kit.shirt, kit.alt, kit.shorts, kit.trim, '#f2f1ea'];
 
 function startMatch() {
+  setAccent(game.team.kit);                            // the HUD wears your colour
   // how cleverly they defend: later cup rounds (and 5-star sides in Score Attack) are smarter
   const level = levelFor(game.kind, game.fixture && game.fixture.stage, game.opp.s);
   const drills = game.kind === 'training', wx = drills ? 'clear' : pickWeather(settings.weather);

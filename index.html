@@ -6,16 +6,17 @@
 <meta name="theme-color" content="#050b18">
 <title>Super Soccer Star</title>
 <style>
-/* The '04 look, as the menus: letterbox black bands (the title heavy and upright in the top one, a status line in the
-   bottom one), a soft washed-out stadium picture in the middle (the menus' own backdrop, game/ps2/menuscene.js, set
-   as --back once it's rendered), buttons as a stack of near-black translucent rows with a thin light outline, the
-   hovered or focused one maroon. Black, white, greys, maroon, a little gold. System fonts only. In play a flat
-   scoreboard bug sits top left (drawn on a canvas by game/ps2/hudpaint.js, the same one the headset shows). */
+/* The '04 look, as the menus (game/ps2/ui.js): a dark band top and bottom edged in the brand maroon and gold, the
+   title heavy and upright after our mark on a leaning bar, the menus' stadium-and-shirt picture in the middle
+   (game/ps2/menuscene.js, set as --back once it's rendered) drifting slowly, buttons as a stack of dark rows that
+   arrive one after another with the hovered or focused one in colour and standing proud, a ticker along the foot.
+   Flat fills, system fonts. In play a score bug sits top left (drawn on a canvas by game/ps2/hudpaint.js, the same
+   one the headset shows). */
 :root{
-  --maroonHi:#962c25; --maroonLo:#6e1c19; --gold:#e2b23e; --ink:#fff; --soft:#dcdcdc; --muted:#a8a8a8;
-  --row:rgba(10,10,12,.76); --line:rgba(230,230,230,.9); --sep:rgba(205,205,205,.75);
+  --maroonHi:#a8302a; --maroonLo:#6e1c19; --gold:#f0bd3c; --goldLo:#b98a1c; --ink:#fff; --soft:#dfe2e6; --muted:#a9aeb6;
+  --row:rgba(12,13,17,.86); --line:rgba(255,255,255,.55); --sep:rgba(255,255,255,.16);
   --sans:Roboto,Inter,"Helvetica Neue",Arial,"Liberation Sans",sans-serif;
-  --back:linear-gradient(180deg,#8c949c 0%,#6b7378 55%,#4b6a3a 60%,#3c5a2e 100%);
+  --back:linear-gradient(180deg,#7f97b4 0%,#5f7388 55%,#3f7a34 60%,#2f6226 100%);
   color-scheme:dark;
 }
 html,body{height:100%;margin:0}
@@ -24,45 +25,60 @@ body{background:#000;color:var(--ink);font-family:var(--sans);overflow:hidden}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 
 #overlay{position:fixed;inset:0;display:grid;grid-template-rows:16vh 1fr 20vh;background:#000}
-.band{display:flex;align-items:center;padding:0 5vw;gap:2.4vw;min-width:0}
-.top{padding-top:1.5vh}
-.mark{flex:none;width:min(9vh,64px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;
-  background:radial-gradient(circle,var(--maroonHi) 0 58%,transparent 59%),linear-gradient(180deg,#f4f4f4,#bdbdbd 50%,#8a8a8a)}
-.mark::after{content:"\2605";color:var(--gold);font-size:min(5.6vh,40px);line-height:1;text-shadow:0 0 1px #5a4210}
-.title{margin:0;font-weight:900;font-size:clamp(26px,6.4vh,58px);letter-spacing:.01em;white-space:nowrap;
+.band{display:flex;align-items:center;padding:0 5vw;gap:2.4vw;min-width:0;background:linear-gradient(180deg,#1b1d24,#07080a);position:relative;z-index:1}
+.top{padding-left:0;border-bottom:5px solid var(--maroonHi);box-shadow:0 1.5px 0 var(--gold);overflow:hidden}
+.blade{flex:none;align-self:stretch;width:min(15vh,120px);display:grid;place-items:center;padding-right:2vh;
+  background:linear-gradient(180deg,var(--maroonHi),var(--maroonLo));clip-path:polygon(0 0,100% 0,calc(100% - 4.8vh) 100%,0 100%);
+  filter:drop-shadow(14px 0 0 var(--gold));animation:slide .5s cubic-bezier(.2,.8,.2,1) both}
+.mark{flex:none;width:min(8.6vh,62px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle,#16171c 0 58%,transparent 59%),linear-gradient(180deg,#f4f4f4,#bdbdbd 50%,#8a8a8a)}
+.mark::after{content:"\2605";color:var(--gold);font-size:min(5.4vh,38px);line-height:1}
+.title{margin:0 0 0 1.4vw;font-weight:900;font-size:clamp(26px,6.4vh,58px);letter-spacing:.01em;white-space:nowrap;
   background:linear-gradient(180deg,#fff 0%,#f0f0f0 48%,#c9ccd0 56%,#ececec 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
-  filter:drop-shadow(2px 2px 0 rgba(0,0,0,.9))}
-.mid{position:relative;overflow:auto;background:var(--back) center/cover no-repeat;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.2vh;padding:2vh 4vw}
-.tag{margin:0;font-size:15px;font-weight:700;color:var(--ink);text-shadow:1px 1px 2px #000}
+  filter:drop-shadow(2px 2px 0 rgba(0,0,0,.9));animation:fade .5s .12s both}
+.mid{position:relative;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.2vh;padding:2vh 4vw;isolation:isolate}
+.mid::before{content:"";position:absolute;inset:-4%;z-index:-2;background:var(--back) center/cover no-repeat;animation:drift 28s ease-in-out infinite alternate}
+.mid::after{content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(105deg,rgba(168,48,42,.3) 0 22%,transparent 22.1%),linear-gradient(90deg,rgba(4,5,8,.55),rgba(4,5,8,.25) 60%,rgba(4,5,8,.35))}
+.tag{margin:0;font-size:15px;font-weight:700;color:var(--ink);text-shadow:1px 1px 2px #000;animation:fade .5s .2s both}
 
 /* the row stack */
-.rows{display:flex;flex-direction:column;gap:2px;width:min(440px,80vw);border:2px solid var(--line);border-radius:6px;overflow:hidden;background:var(--sep)}
-.rows button{display:flex;align-items:center;gap:14px;width:100%;margin:0;padding:12px 16px 12px 58px;position:relative;border:0;border-radius:0;
-  font:700 22px/1.1 var(--sans);text-align:left;color:var(--ink);background:var(--row);cursor:pointer;text-shadow:1px 1px 2px #000}
-.rows button:hover:not(:disabled),.rows button:focus-visible{background:linear-gradient(180deg,var(--maroonHi),var(--maroonLo));outline:none}
-.rows button:hover:not(:disabled)::before,.rows button:focus-visible::before{content:"A";position:absolute;left:12px;top:50%;transform:translateY(-50%);
-  width:28px;height:28px;border-radius:50%;border:2px solid #c4c4c4;background:#111;display:grid;place-items:center;font-size:15px;box-sizing:border-box}
-.rows button:hover:not(:disabled)::after,.rows button:focus-visible::after{content:"\25B2\A\25BC";white-space:pre;position:absolute;right:14px;top:50%;transform:translateY(-50%);
-  color:var(--gold);font-size:9px;line-height:1.05;text-align:center}
+.rows{display:flex;flex-direction:column;gap:2px;width:min(440px,80vw)}
+.rows button{display:flex;align-items:center;gap:14px;width:100%;margin:0;padding:14px 16px 14px 22px;position:relative;border:0;border-left:4px solid rgba(168,48,42,.6);border-radius:5px;
+  font:700 22px/1.1 var(--sans);text-align:left;color:var(--ink);background:var(--row);cursor:pointer;text-shadow:1px 1px 2px #000;
+  transition:transform .14s cubic-bezier(.2,.8,.2,1),background .14s,box-shadow .14s;animation:slide .45s cubic-bezier(.2,.8,.2,1) both}
+.rows button:nth-child(1){animation-delay:.18s}.rows button:nth-child(2){animation-delay:.26s}
+.rows button:hover:not(:disabled),.rows button:focus-visible{background:linear-gradient(180deg,var(--maroonHi),var(--maroonLo));border-left-color:#fff;outline:none;
+  transform:scale(1.045);box-shadow:0 4px 12px rgba(0,0,0,.55);z-index:1}
+.rows button:hover:not(:disabled)::after,.rows button:focus-visible::after{content:"A";margin-left:auto;
+  width:28px;height:28px;border-radius:50%;border:2px solid #e8e8e8;background:#0c0c10;display:grid;place-items:center;font-size:15px;box-sizing:border-box;text-shadow:none}
 .rows button:disabled{color:var(--muted);cursor:not-allowed}
 .note{margin:0;font-size:14px;color:var(--soft);min-height:1em;text-align:center;line-height:1.5;max-width:60ch;text-shadow:1px 1px 2px #000}
 #final{margin:0;font-size:18px;font-weight:700;color:var(--gold);text-align:center;text-shadow:1px 1px 2px #000}
 
 .how{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;max-width:820px;width:100%;box-sizing:border-box;
-  border:2px solid var(--line);border-radius:6px;overflow:hidden;background:var(--row)}
-.how h2{grid-column:1/-1;margin:0;padding:8px 18px;font-size:17px;font-weight:700;background:linear-gradient(180deg,var(--maroonHi),var(--maroonLo));border-bottom:2px solid var(--sep)}
+  border:1.5px solid var(--line);border-radius:6px;overflow:hidden;background:rgba(10,11,15,.88);animation:fade .5s .34s both}
+.how h2{grid-column:1/-1;margin:0;padding:9px 18px;font-size:17px;font-weight:900;background:linear-gradient(105deg,var(--maroonHi) 0,var(--maroonLo) 150px,var(--gold) 150px,var(--gold) 156px,rgba(0,0,0,.5) 156px)}
 .how dl{margin:0;padding:12px 18px;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13px;line-height:1.4}
-.how dt{color:var(--ink);font-weight:700;white-space:nowrap}
+.how dt{color:var(--gold);font-weight:700;white-space:nowrap}
 .how dd{margin:0;color:var(--soft)}
 @media (max-width:640px){.how{grid-template-columns:1fr}}
 
-.bottom{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:1.4vh;padding-top:2.2vh}
+.bottom{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:1.2vh;padding:1.8vh 0 0;border-top:5px solid var(--maroonHi);box-shadow:0 -1.5px 0 var(--gold);overflow:hidden}
 .hints{display:flex;justify-content:center;gap:5vw;font-size:17px;font-weight:700}
 .hints span{display:inline-flex;align-items:center;gap:10px}
-.hints kbd{font:700 12px var(--sans);min-width:26px;height:26px;padding:0 7px;box-sizing:border-box;border:2px solid #c4c4c4;border-radius:13px;background:#111;display:inline-grid;place-items:center}
-.status{display:flex;align-items:center;gap:12px;font-size:16px;font-weight:700;margin:0}
-.status::before{content:"";flex:none;width:14px;height:14px;border:3px solid #a8382e;border-radius:50%}
+.hints kbd{font:700 12px var(--sans);min-width:26px;height:26px;padding:0 7px;box-sizing:border-box;border:2px solid #e8e8e8;border-radius:13px;background:#0c0c10;display:inline-grid;place-items:center}
+.status{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:700;margin:0;padding:0 5vw;color:var(--soft)}
+.status::before{content:"\2605";color:var(--gold);font-size:18px}
 #best{color:var(--gold);margin:0 0 0 auto}
+.ticker{margin-top:auto;display:flex;align-items:stretch;height:30px;background:rgba(0,0,0,.6);border-top:1px solid rgba(255,255,255,.12);font-size:15px;font-weight:500;color:var(--soft);white-space:nowrap;overflow:hidden}
+.ticker b{flex:none;display:flex;align-items:center;padding:0 26px 0 14px;font-weight:900;color:#101116;background:linear-gradient(180deg,var(--gold),var(--goldLo));clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%);position:relative;z-index:1}
+.ticker p{margin:0;display:flex;align-items:center;gap:3em;padding-left:100%;animation:run 46s linear infinite}
+@keyframes slide{from{transform:translateX(-56px);opacity:0}}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}}
+@keyframes drift{from{transform:scale(1) translateX(-1.5%)}to{transform:scale(1.07) translateX(1.5%)}}
+@keyframes run{to{transform:translateX(-100%)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 #hud{position:fixed;inset:0;pointer-events:none}
 #bug{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:max(14px,env(safe-area-inset-left,0px));line-height:0}
@@ -94,7 +110,7 @@ body{background:#000;color:var(--ink);font-family:var(--sans);overflow:hidden}
 
 <main id="overlay">
   <header class="band top">
-    <span class="mark" aria-hidden="true"></span>
+    <span class="blade" aria-hidden="true"><span class="mark"></span></span>
     <h1 class="title" data-brand-label aria-label="Super Soccer Star">SUPER SOCCER STAR <span data-year></span></h1>
   </header>
   <section class="mid">
@@ -127,6 +143,7 @@ body{background:#000;color:var(--ink);font-family:var(--sans);overflow:hidden}
   <footer class="band bottom">
     <div class="hints"><span><kbd>A</kbd>Select</span><span><kbd>Click</kbd>Play</span></div>
     <p class="status">Press start<span id="best"></span></p>
+    <div class="ticker" aria-hidden="true"><b>&#9733; TIPS</b><p><span>Raise a hand to call for the ball</span><span>A quick tap of the trigger chips the keeper</span><span>Two skill moves, then score: Joga Bonita</span><span>Look up and pull the trigger under a dropping ball for a bicycle kick</span><span>Let go of the pass when the ring meets the circle</span></p></div>
   </footer>
 </main>
 <p id="fps"></p>

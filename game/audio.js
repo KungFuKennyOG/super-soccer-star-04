@@ -86,6 +86,14 @@ export function sfx(name, strength = 1) {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.02);
     g.gain.setValueAtTime(0.12, t + 0.35 * strength); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4 * strength);
     o.connect(lp); lp.connect(g); g.connect(master); o.start(t); lfo.start(t); o.stop(t + 0.5 * strength); lfo.stop(t + 0.5 * strength);
+  } else if (name === 'uimove' || name === 'uiok' || name === 'uiback') {   // the menus: a tick as the pick moves, two notes up to pick, one down to go back
+    const notes = name === 'uimove' ? [[1250, 0.03, 0.05]] : name === 'uiok' ? [[880, 0.06, 0.07], [1320, 0.1, 0.07]] : [[620, 0.09, 0.06]];
+    notes.forEach(([f, len, vol], i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(), at = t + i * 0.07;
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, at); if (name === 'uiback') o.frequency.exponentialRampToValueAtTime(f * 0.7, at + len);
+      env(g, 0.003, vol, len, at);
+      o.connect(g); g.connect(master); o.start(at); o.stop(at + len + 0.05);
+    });
   } else if (name === 'perfect') {
     [988, 1319].forEach((f, i) => {
       const o = ctx.createOscillator(), g = ctx.createGain();

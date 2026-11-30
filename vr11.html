@@ -8,28 +8,48 @@
      match is rules/brawl/ by the book with you fixed to a position (rules/brawl/fixed.js).
      ?home=ID&away=ID&pos=1..10&len=secs&wx=clear|rain|snow&play=1 (&scale=0.85: headset resolution). -->
 <style>
-:root{--maroonHi:#962c25;--maroonLo:#6e1c19;--gold:#e2b23e;--row:rgba(10,10,12,.82);--line:rgba(230,230,230,.9);
+/* The same language as the title page (index.html) and the menus (game/ps2/ui.js): dark bands edged in maroon and
+   gold, a card with a leaning header bar, rows with a tab of colour that arrive one after another, the hovered
+   button in colour and standing proud. Flat fills, system fonts. */
+:root{--maroonHi:#a8302a;--maroonLo:#6e1c19;--gold:#f0bd3c;--row:rgba(12,13,17,.9);--line:rgba(255,255,255,.55);--sep:rgba(255,255,255,.16);--soft:#dfe2e6;--muted:#a9aeb6;
   --sans:Roboto,Inter,"Helvetica Neue",Arial,"Liberation Sans",sans-serif;color-scheme:dark}
 html,body{height:100%;margin:0;background:#000;color:#fff;font-family:var(--sans);overflow:hidden}
 [hidden]{display:none!important}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-.panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
-  background:linear-gradient(180deg,#000 0 14vh,#2a3238 14vh,#3c5a2e 86vh,#000 86vh)}
-.box{min-width:360px;max-width:520px;padding:22px 28px;background:var(--row);outline:2px solid var(--line)}
-.box h1{margin:0 0 4px;font-weight:900;font-size:28px}.box h1 b{color:var(--gold)}
-.box p{margin:0 0 14px;color:#dcdcdc;font-size:14px;line-height:1.5}
-.row{display:flex;justify-content:space-between;align-items:center;gap:18px;margin:8px 0}
+.panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:auto;
+  background:
+    linear-gradient(180deg,#1b1d24 0,#07080a 12vh,var(--maroonHi) 12vh,var(--maroonLo) calc(12vh + 5px),transparent calc(12vh + 5px)),
+    linear-gradient(0deg,#07080a 0,#1b1d24 10vh,var(--maroonHi) 10vh,var(--maroonLo) calc(10vh + 5px),transparent calc(10vh + 5px)),
+    linear-gradient(105deg,rgba(168,48,42,.3) 0 24%,transparent 24.1%),
+    linear-gradient(180deg,#7f97b4 0%,#5f7388 52%,#3f7a34 58%,#2f6226 100%)}
+.box{min-width:360px;max-width:540px;margin:13vh 0 11vh;padding:0 26px 20px;background:var(--row);border:1.5px solid var(--line);border-radius:6px;overflow:hidden;
+  box-shadow:0 10px 30px rgba(0,0,0,.5);animation:rise .45s cubic-bezier(.2,.8,.2,1) both}
+.box h1{margin:0 -26px 14px;padding:13px 26px;font-weight:900;font-size:28px;
+  background:linear-gradient(105deg,var(--maroonHi) 0,var(--maroonLo) 210px,var(--gold) 210px,var(--gold) 218px,rgba(0,0,0,.55) 218px)}
+.box h1 b{color:var(--gold)}
+.box p{margin:0 0 14px;color:var(--soft);font-size:14px;line-height:1.5}
+.row{display:flex;justify-content:space-between;align-items:center;gap:18px;margin:2px 0;padding:8px 10px 8px 14px;background:rgba(0,0,0,.35);border-left:4px solid rgba(168,48,42,.6);
+  animation:slide .4s cubic-bezier(.2,.8,.2,1) both}
+.row:nth-of-type(2){animation-delay:.05s}.row:nth-of-type(3){animation-delay:.1s}.row:nth-of-type(4){animation-delay:.15s}.row:nth-of-type(5){animation-delay:.2s}.row:nth-of-type(6){animation-delay:.25s}
+.row:focus-within{border-left-color:var(--gold);background:rgba(0,0,0,.6)}
 .row label{font-weight:700;font-size:15px}
-select{font:600 15px var(--sans);padding:6px 8px;background:#111;color:#fff;border:1px solid var(--line);min-width:220px}
-button{display:block;width:100%;margin-top:12px;padding:12px;font:800 16px var(--sans);color:#fff;cursor:pointer;
-  background:var(--row);border:2px solid var(--line)}
-button:hover:not(:disabled),button:focus-visible{background:linear-gradient(180deg,var(--maroonHi),var(--maroonLo));outline:none}
-button:disabled{color:#888;cursor:not-allowed}
-.box details{margin:8px 0;font-size:14px}.box summary{cursor:pointer;font-weight:700;padding:4px 0}
-.keys{margin-top:14px;font-size:12.5px;color:#bbb;line-height:1.6}
-#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px;background:#000}
+select{font:600 15px var(--sans);padding:7px 8px;background:#0c0c10;color:#fff;border:1.5px solid var(--line);border-radius:4px;min-width:220px}
+select:focus-visible{outline:2px solid var(--gold)}
+button{display:block;width:100%;margin-top:12px;padding:13px;font:900 16px var(--sans);letter-spacing:.02em;color:#fff;cursor:pointer;
+  background:rgba(0,0,0,.55);border:0;border-left:4px solid rgba(168,48,42,.6);border-radius:5px;transition:transform .14s cubic-bezier(.2,.8,.2,1),background .14s,box-shadow .14s}
+#sGo,#goVR{background:linear-gradient(180deg,var(--maroonHi),var(--maroonLo));border-left-color:#fff}
+button:hover:not(:disabled),button:focus-visible{background:linear-gradient(180deg,var(--maroonHi),var(--maroonLo));border-left-color:var(--gold);outline:none;transform:scale(1.03);box-shadow:0 4px 12px rgba(0,0,0,.55)}
+button:disabled{color:#888;cursor:not-allowed;background:rgba(0,0,0,.55)}
+.box details{margin:6px 0;font-size:14px}.box summary{cursor:pointer;font-weight:700;padding:6px 14px;color:var(--gold)}
+.keys{margin-top:14px;padding-top:12px;border-top:2px solid var(--sep);font-size:12.5px;color:var(--muted);line-height:1.6}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;background:linear-gradient(180deg,#1b1d24,#07080a)}
+#load::before{content:"\2605";color:var(--gold);margin-right:12px;animation:spin 1.6s linear infinite}
 #keys{position:fixed;left:0;right:0;bottom:10px;text-align:center;font-size:12px;color:#ddd;text-shadow:0 1px 2px #000}
 a{color:var(--gold)}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+@keyframes slide{from{opacity:0;transform:translateX(-40px)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script type="importmap">
 { "imports": {

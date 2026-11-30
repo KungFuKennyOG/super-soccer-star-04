@@ -2,7 +2,7 @@
 // filled on a canvas; each nation is a dot. European nations are close together, so when one of them
 // is selected the map zooms in on Europe.
 import { NATIONS, NATION_POS } from '../rules/teams.js';
-import { PAL, text, measure, box, maroon, rr } from './ps2/ui.js';
+import { PAL, ACC, text, measure, box, maroon, rr } from './ps2/ui.js';
 
 const LAND = {
   northAmerica: [[-168, 66], [-140, 70], [-100, 72], [-80, 73], [-62, 60], [-55, 50], [-66, 44], [-75, 35], [-81, 25], [-90, 29], [-97, 26], [-97, 20], [-87, 21], [-84, 15], [-79, 8], [-83, 8], [-92, 14], [-105, 20], [-112, 30], [-118, 33], [-124, 40], [-124, 48], [-133, 56], [-150, 60], [-165, 61]],
@@ -32,12 +32,12 @@ export function drawWorldMap(ctx, x, y, w, h, selected, t) {
 
   ctx.save();
   rr(ctx, x, y, w, h, 6); ctx.clip();
-  ctx.fillStyle = 'rgba(14,18,24,0.84)'; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = 'rgba(12,26,48,0.86)'; ctx.fillRect(x, y, w, h);
   ctx.strokeStyle = 'rgba(255,255,255,0.07)'; ctx.lineWidth = Math.max(1, k * 0.5);
   for (let lon = -150; lon <= 180; lon += 30) { ctx.beginPath(); ctx.moveTo(px(lon), y); ctx.lineTo(px(lon), y + h); ctx.stroke(); }
   for (let lat = -30; lat <= 60; lat += 30) { ctx.beginPath(); ctx.moveTo(x, py(lat)); ctx.lineTo(x + w, py(lat)); ctx.stroke(); }
   const land = ctx.createLinearGradient(0, y, 0, y + h);
-  land.addColorStop(0, '#6f7a70'); land.addColorStop(1, '#4a554b');
+  land.addColorStop(0, '#5f8f63'); land.addColorStop(1, '#3d6a46');
   ctx.lineJoin = 'round';
   for (const pts of Object.values(LAND)) {
     ctx.beginPath();
@@ -56,12 +56,12 @@ export function drawWorldMap(ctx, x, y, w, h, selected, t) {
   ctx.beginPath(); ctx.arc(cx, cy, (4 + pulse * 8) * k, 0, Math.PI * 2);
   ctx.lineWidth = 0.8 * k; ctx.strokeStyle = `rgba(255,255,255,${1 - pulse})`; ctx.stroke();
   ctx.beginPath(); ctx.arc(cx, cy, 3.2 * k, 0, Math.PI * 2);
-  ctx.fillStyle = PAL.maroonHi; ctx.fill(); ctx.lineWidth = 0.7 * k; ctx.strokeStyle = '#fff'; ctx.stroke();
+  ctx.fillStyle = ACC.mid; ctx.fill(); ctx.lineWidth = 0.9 * k; ctx.strokeStyle = '#fff'; ctx.stroke();
   // label, kept inside the map
   const size = 8 * k, lw = measure(ctx, selected, size, { weight: 900 }) + 6 * k, lh = 11 * k;
   const lx = Math.min(x + w - lw - 3 * k, Math.max(x + 3 * k, cx - lw / 2)), ly = cy - 9 * k - lh < y + 2 * k ? cy + 7 * k : cy - 9 * k - lh;
   maroon(ctx, lx, ly, lw, lh, 2 * k); box(ctx, lx, ly, lw, lh, { r: 2 * k, fill: null, lw: 1.5 });
-  text(ctx, selected, lx + lw / 2, ly + lh / 2, { size, align: 'center' });
+  text(ctx, selected, lx + lw / 2, ly + lh / 2, { size, align: 'center', color: ACC.ink });
   text(ctx, view === EUROPE ? 'Europe' : 'World', x + w - 8 * k, y + 10 * k, { size: 7 * k, align: 'right', color: PAL.muted });
   ctx.restore();
   box(ctx, x, y, w, h, { fill: null });

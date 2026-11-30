@@ -9,7 +9,7 @@ import { NATIONS, CLUBS, byId } from '../rules/teams.js';
 import { createCup, playUser } from '../rules/cup.js';
 import { STEPS } from '../rules/tutorial.js';
 import { attackLines, cupLines } from '../game/results.js';
-import { YEAR } from '../game/ps2/ui.js';
+import { YEAR, setAccent } from '../game/ps2/ui.js';
 import * as THREE from 'three';
 import { renderBackdrop } from '../game/ps2/menuscene.js';
 
@@ -40,7 +40,7 @@ const step = STEPS[3];
 // name: [w, h, paint(ctx), headset px across]
 export const SCREENS = {
   title: null,
-  mode: [MW, MH, c => paintMode(c, { back, modes: MODES, sel: 1 }), px(2.2, 2.6)],
+  mode: [MW, MH, c => paintMode(c, { back, modes: MODES, sel: 1, info: { best: 14350, clock: '2:00', difficulty: 'HARD', length: 'NORMAL', weather: 'RANDOM', drills: STEPS.length } }), px(2.2, 2.6)],
   settings: [MW, MH, c => paintSettings(c, { back, rows: ROWS, settings, sel: 2 }), px(2.2, 2.6)],
   settingsLocker: [MW, MH, c => paintSettings(c, { back, rows: ROWS, settings, sel: 9 }), px(2.2, 2.6)],
   worldmap: [MW, MH, c => paintTeam(c, { back, mode: 'world', teams: NATIONS, sel: NATIONS.findIndex(t => t.id === 'NED'), blink: 0.1, cupName: `WORLD CUP ${YEAR}` }), px(2.2, 2.6)],
@@ -73,6 +73,7 @@ delete SCREENS.title;
 const out = document.getElementById('out'), canvases = {};
 for (const [name, [w, h, paint, hp]] of Object.entries(SCREENS)) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
+  setAccent(kitTeam.kit);                                // (each starts in the same colour; team screens set their own)
   const t0 = performance.now(); paint(c.getContext('2d')); const ms = performance.now() - t0;
   const f = document.createElement('figure'), cap = document.createElement('figcaption');
   cap.textContent = `${name} ${w}x${h} -> ${hp}px in the headset, ${ms.toFixed(1)} ms`;

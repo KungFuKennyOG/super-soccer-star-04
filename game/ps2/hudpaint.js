@@ -1,36 +1,44 @@
 // The match HUD painted in the '04 style (game/ps2/ui.js): the scoreboard bug, the stadium's big board,
 // event banners, the pass target's tag, the commentary subtitle, the training card and the wrist radar.
-// Flat and small like an early-2000s TV score bug: near-black translucent bars, a thin light outline, plain white
-// type, maroon for the score and the headline that's yours. Pure painting onto 2D canvases; game/hud.js,
+// Flat like an early-2000s TV score bug, with the third pass's life (game/ps2/uikit.js): leaning bars, each team's
+// name on its own shirt colour, your colour for the headline that's yours, gold for what you've scored. Pure painting onto 2D canvases; game/hud.js,
 // commentary.js and training.js own the planes they sit on.
-import { PAL, text, measure, wrap, box, maroon, rr, teamChip, glyph, sc, NAME } from './ui.js';
+import { PAL, ACC, text, measure, wrap, box, maroon, rr, slant, blade, vgrad, card, star, teamChip, chipW, inkOn, glyph, sc, NAME } from './ui.js';
 
-// The scoreboard bug: chip, short name, score, short name, chip, then the clock; in Score Attack (no opponent
-// score) your goals. Points in a small strip under it. BW x BH, transparent round it.
+// The scoreboard bug: each side's name on a leaning block of its own shirt colour, the score between them on
+// black with a gold foot, then the clock (a gold GOAL! when you score); in Score Attack (no opponent score) your
+// goals. Points on a leaning tab under it. BW x BH, transparent round it.
 export const BW = 640, BH = 128;
 export function paintBug(ctx, { home, away, us, them, goals, points, clock, flash }) {
   ctx.clearRect(0, 0, BW, BH);
-  const h = 66, y = 4, cup = us !== undefined, cw = 140;
-  const scoreW = cup ? 118 : 160;
-  let x = 18;
-  x += teamChip(ctx, home, x, y + 19, 30) + 10;
-  x += text(ctx, home.id, x, y + h / 2, { size: 36 }) + 14;
-  maroon(ctx, x, y + 2, scoreW, h - 4);
-  text(ctx, cup ? `${us}-${them}` : `${goals}`, x + (cup ? scoreW / 2 : 34), y + h / 2, { size: 38, align: 'center', weight: 900 });
-  if (!cup) text(ctx, goals === 1 ? 'Goal' : 'Goals', x + 64, y + h / 2, { size: 28, color: PAL.soft });
-  x += scoreW + 14;
-  if (cup) { x += text(ctx, away.id, x, y + h / 2, { size: 36 }) + 10; x += teamChip(ctx, away, x, y + 19, 30); x += 14; }
-  ctx.fillStyle = 'rgba(230,230,230,0.9)'; ctx.fillRect(x - 6, y + 2, 2, h - 4);
-  if (flash) maroon(ctx, x - 4, y + 2, cw + 2, h - 4);
-  text(ctx, flash ? 'GOAL!' : clock, x + cw / 2 - 6, y + h / 2, { size: flash ? 34 : 38, align: 'center', weight: flash ? 900 : 700, max: cw - 16 });
-  // the bar under all that, hugging it, and its outline over it
-  const w = x + cw - 4;
-  ctx.save(); ctx.globalCompositeOperation = 'destination-over'; rr(ctx, 2, y, w, h, 4); ctx.fillStyle = 'rgba(8,8,10,0.82)'; ctx.fill(); ctx.restore();
-  box(ctx, 2, y, w, h, { r: 4, fill: null });
-  // points under it
-  const pts = `${points} pts`, pw = measure(ctx, pts, 30) + 32;
-  box(ctx, 2, y + h + 4, pw, 44, { r: 4, fill: 'rgba(8,8,10,0.82)' });
-  text(ctx, pts, 2 + pw / 2, y + h + 26, { size: 30, align: 'center', color: PAL.gold });
+  const h = 66, y = 4, cup = us !== undefined, cw = 132, d = h * 0.3, DARK = 'rgba(8,9,12,0.9)';
+  const side = (t, x, chipFirst, first) => {
+    const col = t.kit.shirt, ink = inkOn(col), idw = measure(ctx, t.id, 35, { weight: 900 }), w = 16 + chipW(t, 30) + 10 + idw + 18;
+    blade(ctx, x, y, w, h, { fill: col, l: !first });
+    ctx.save(); slant(ctx, x, y, w, h, { l: !first }); ctx.clip();
+    ctx.fillStyle = t.kit.trim && t.kit.trim !== col ? t.kit.trim : 'rgba(0,0,0,0.35)'; ctx.fillRect(x - 10, y + h - 6, w + 40, 6);
+    ctx.fillStyle = 'rgba(0,0,0,0.14)'; ctx.fillRect(x - 10, y + h * 0.5, w + 40, h * 0.5);
+    ctx.restore();
+    let tx = x + 16 + d * 0.5;
+    if (chipFirst) { tx += teamChip(ctx, t, tx, y + 16, 30) + 10; text(ctx, t.id, tx, y + h / 2 - 2, { size: 35, weight: 900, color: ink }); }
+    else { tx += text(ctx, t.id, tx, y + h / 2 - 2, { size: 35, weight: 900, color: ink }) + 10; teamChip(ctx, t, tx, y + 16, 30); }
+    return w;
+  };
+  let x = 4;
+  x += side(home, x, true, true);
+  const scoreW = cup ? 112 : 168;
+  blade(ctx, x, y, scoreW, h, { fill: DARK, foot: 5 });
+  if (cup) text(ctx, `${us}-${them}`, x + scoreW / 2 + d * 0.5, y + h / 2 - 2, { size: 40, align: 'center', weight: 900 });
+  else { const gw = text(ctx, `${goals}`, x + 22 + d * 0.5, y + h / 2 - 2, { size: 40, weight: 900, color: PAL.gold }); text(ctx, goals === 1 ? 'Goal' : 'Goals', x + 34 + d * 0.5 + gw, y + h / 2 - 2, { size: 27, color: PAL.soft }); }
+  x += scoreW;
+  if (cup) x += side(away, x, false, false);
+  blade(ctx, x, y, cw, h, { fill: flash ? vgrad(ctx, y, y + h, [[0, PAL.gold], [1, PAL.goldLo]]) : 'rgba(22,24,30,0.9)' });
+  text(ctx, flash ? 'GOAL!' : clock, x + cw / 2 + d * 0.5, y + h / 2 - 2, { size: flash ? 34 : 38, align: 'center', weight: 900, color: flash ? '#101116' : PAL.ink, max: cw - 20 });
+  // points on a tab under it
+  const pts = `${points} pts`, pw = measure(ctx, pts, 28, { weight: 900 }) + 62, py = y + h + 5, ph = 42;
+  blade(ctx, 4, py, pw, ph, { fill: DARK, l: false });
+  star(ctx, 26, py + ph / 2, 22);
+  text(ctx, pts, 44, py + ph / 2, { size: 28, weight: 900, color: PAL.gold });
 }
 
 // The big screen over the stand behind the goal: SW x SH.
@@ -38,7 +46,8 @@ export const SW = 512, SH = 192;
 export function paintBoard(ctx, { goals, clock, points, flash, score }) {
   ctx.fillStyle = '#050506'; ctx.fillRect(0, 0, SW, SH);
   maroon(ctx, 0, 0, SW, 40);
-  text(ctx, NAME, SW / 2, 20, { size: 26, align: 'center', weight: 900 });
+  text(ctx, NAME, SW / 2, 20, { size: 26, align: 'center', weight: 900, color: ACC.ink });
+  ctx.fillStyle = PAL.gold; ctx.fillRect(0, 40, SW, 3);
   if (flash) {
     const on = Math.floor(performance.now() / 150) % 2;
     text(ctx, flash, SW / 2, 104, { size: 96, align: 'center', weight: 900, color: on ? PAL.gold : PAL.ink });
@@ -54,33 +63,40 @@ export function paintBoard(ctx, { goals, clock, points, flash, score }) {
   text(ctx, `${points} pts`, SW / 2, 168, { size: 32, align: 'center', color: PAL.soft });
 }
 
-// An event banner: the headline on a flat bar (maroon when it's good for you, near-black otherwise, the text red
-// when it's bad), up to three lines under it in a box. Kept compact: it shares the sky with the stadium board.
+// An event banner: the headline on a leaning bar (your colour with a gold foot when it's good for you, near-black
+// with a block of your colour otherwise, red when it's bad), up to three lines under it in a box. Kept compact: it
+// shares the sky with the stadium board.
 export const NW = 768, NH = 256;
 export function paintBanner(ctx, b) {
   ctx.clearRect(0, 0, NW, NH);
-  const size = b.text.length > 15 ? 44 : 54, bh = size * 1.5;
-  const tw = Math.min(NW - 20, measure(ctx, b.text, size, { weight: 900 }) + 90), x = (NW - tw) / 2, top = 6;
-  if (b.tone === 'good') { maroon(ctx, x, top, tw, bh, 5); box(ctx, x, top, tw, bh, { r: 5, fill: null }); } else box(ctx, x, top, tw, bh, { r: 5, fill: 'rgba(8,8,10,0.84)' });
-  text(ctx, b.text, NW / 2, top + bh / 2, { size, align: 'center', weight: 900, color: b.tone === 'bad' ? PAL.bad : PAL.ink, max: tw - 40 });
+  const size = b.text.length > 15 ? 44 : 56, bh = size * 1.46, d = bh * 0.3;
+  const tw = Math.min(NW - 40 - d, measure(ctx, b.text, size, { weight: 900 }) + 110), x = (NW - tw - d) / 2, top = 6, good = b.tone === 'good', bad = b.tone === 'bad';
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
+  blade(ctx, x, top, tw, bh, { fill: good ? null : 'rgba(8,9,12,0.9)' });
+  ctx.restore();
+  ctx.save(); slant(ctx, x, top, tw, bh); ctx.clip();
+  if (good) { ctx.fillStyle = PAL.gold; ctx.fillRect(x - 10, top + bh - 6, tw + 60, 6); ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(x - 10, top, tw + 60, 3); }
+  else { blade(ctx, x - 20, top, 44, bh, { fill: bad ? PAL.bad : null }); blade(ctx, x + 34, top, 8, bh, { fill: bad ? PAL.bad : PAL.gold }); }
+  ctx.restore();
+  text(ctx, b.text, NW / 2 + (good ? 0 : 14), top + bh / 2 - 2, { size, align: 'center', weight: 900, color: bad ? PAL.bad : good ? ACC.ink : PAL.ink, max: tw - 110 });
   const subs = (b.sub ? b.sub.split('\n') : []).slice(0, 3).map(l => sc(l));
   if (!subs.length) return;
-  const ss = 30, lh = 40, sw = Math.min(NW - 40, Math.max(...subs.map(l => measure(ctx, l, ss))) + 60);
-  box(ctx, (NW - sw) / 2, top + bh + 4, sw, subs.length * lh + 14, { r: 5, fill: 'rgba(8,8,10,0.78)' });
-  subs.forEach((l, i) => text(ctx, l, NW / 2, top + bh + 11 + lh / 2 + i * lh, { size: ss, align: 'center', max: sw - 30 }));
+  const ss = 30, lh = 40, sw = Math.min(NW - 40, Math.max(...subs.map(l => measure(ctx, l, ss))) + 70);
+  box(ctx, (NW - sw) / 2, top + bh + 6, sw, subs.length * lh + 14, { r: 5, fill: 'rgba(8,9,12,0.8)', tab: 5 });
+  subs.forEach((l, i) => text(ctx, l, NW / 2, top + bh + 13 + lh / 2 + i * lh, { size: ss, align: 'center', max: sw - 34, color: i === 0 ? PAL.ink : PAL.soft }));
 }
 
 // The tag over the teammate you'd pass to: his number, and "Lob" when the pass will go over the top.
 export const TW = 256, TH = 96;
 export function paintTag(ctx, { num, lob }) {
   ctx.clearRect(0, 0, TW, TH);
-  const w = lob ? 210 : 100, x = (TW - w) / 2;
-  box(ctx, x, 14, w, 68, { r: 6, fill: 'rgba(8,8,10,0.84)', lw: 3 });
+  const w = lob ? 196 : 92, h = 64, x = (TW - w - h * 0.3) / 2;
+  blade(ctx, x, 16, w, h, { fill: 'rgba(8,9,12,0.88)', foot: 5 });
   if (lob) {
-    maroon(ctx, x + 3, 17, 88, 62);
-    text(ctx, num ? String(num) : '', x + 47, 48, { size: 44, align: 'center', weight: 900 });
-    text(ctx, 'Lob', x + 150, 48, { size: 42, align: 'center', color: '#9fd6ff' });
-  } else text(ctx, num ? String(num) : '', TW / 2, 48, { size: 46, align: 'center', weight: 900 });
+    blade(ctx, x, 16, 84, h);
+    text(ctx, num ? String(num) : '', x + 52, 46, { size: 44, align: 'center', weight: 900, color: ACC.ink });
+    text(ctx, 'Lob', x + 150, 46, { size: 40, align: 'center', color: '#9fd6ff', weight: 900 });
+  } else text(ctx, num ? String(num) : '', x + w / 2 + 10, 46, { size: 46, align: 'center', weight: 900 });
 }
 
 // The commentary subtitle: up to two lines, sentence case, in a dark box with a thin outline.
@@ -90,7 +106,7 @@ export function paintSubtitle(ctx, s) {
   const size = 38, lines = wrap(ctx, sc(s), UW - 80, size).slice(0, 2);
   const w = Math.min(UW - 8, Math.max(...lines.map(l => measure(ctx, l, size))) + 56), h = lines.length * 48 + 16;
   const x = (UW - w) / 2, y = (UH - h) / 2;
-  box(ctx, x, y, w, h, { r: 5, fill: 'rgba(8,8,10,0.8)' });
+  box(ctx, x, y, w, h, { r: 5, fill: 'rgba(8,9,12,0.82)', tab: 6 });
   lines.forEach((l, i) => text(ctx, l, UW / 2, y + 8 + 24 + i * 48, { size, align: 'center', max: UW - 60 }));
 }
 
@@ -98,11 +114,7 @@ export function paintSubtitle(ctx, s) {
 export const CW = 896, CH = 208;
 export function paintTraining(ctx, { i, total, title, lines, need, n, unit, done, finished, vr }) {
   ctx.clearRect(0, 0, CW, CH);
-  box(ctx, 0, 0, CW, CH, { r: 6, fill: 'rgba(8,8,10,0.9)' });
-  maroon(ctx, 2, 2, CW - 4, 54);
-  ctx.fillStyle = PAL.sep; ctx.fillRect(2, 56, CW - 4, 2);
-  text(ctx, `${i}/${total}`, 24, 29, { size: 28, color: PAL.gold });
-  text(ctx, sc(title), 120, 29, { size: 32, weight: 900, max: CW - 330 });
+  card(ctx, 0, 0, CW, CH, `${i}/${total}   ${sc(title)}`, { hh: 56, size: 30, fill: 'rgba(8,9,12,0.9)' });
   const kx = CW - 150;
   glyph(ctx, vr ? 'X' : 'N', kx, 29, 40);
   text(ctx, 'Skip', kx + 52, 29, { size: 28 });
@@ -116,7 +128,7 @@ export function paintTraining(ctx, { i, total, title, lines, need, n, unit, done
   lines.slice(0, 3).forEach((l, j) => { const n = l.split(' ').length; text(ctx, words.slice(at, at + n).join(' '), 26, 86 + j * 36, { size: 29, max: CW - 52 }); at += n; });
   const bx = 26, by = CH - 34, bw = CW - 230, f = Math.max(0, Math.min(1, n / need));
   rr(ctx, bx, by, bw, 18, 3); ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fill();
-  if (f > 0) maroon(ctx, bx, by, Math.max(6, bw * f), 18, 3);
+  if (f > 0) { rr(ctx, bx, by, Math.max(6, bw * f), 18, 3); ctx.fillStyle = PAL.gold; ctx.fill(); }
   box(ctx, bx, by, bw, 18, { r: 3, fill: null, lw: 1.5 });
   text(ctx, `${Math.floor(n)} / ${need}${unit ? ' ' + unit.toLowerCase() : ''}`, CW - 26, by + 9, { size: 27, align: 'right', color: PAL.soft });
 }

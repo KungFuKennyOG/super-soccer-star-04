@@ -1,5 +1,6 @@
 // The picture behind the menus: a daylight stand and pitch on the left and a close crop of a player's shirt on the
-// right, out of focus and a little washed out, like the front end of a 2003-04 console football game. Built from our
+// right, like the front end of a 2003-04 console football game. Only the browser's title page uses it now (and the tools):
+// in the game the menus are glass panels round you in the stadium itself (game/menus.js), so the ground is the picture. Built from our
 // own '04 assets (game/ps2/stand.js, pitch.js, player.js: an invented kit with our shield, no wordmark), rendered once
 // per kit into a render target, read back into a 2D canvas and softened there. The menus draw it into their middle band.
 import * as THREE from 'three';
@@ -59,12 +60,11 @@ export function renderBackdrop(renderer, kit, key, w = 1024, h = 492) {
   const img = raw.getContext('2d').createImageData(w, h);
   for (let y = 0; y < h; y++) img.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
   raw.getContext('2d').putImageData(img, 0, 0);
-  // out of focus, washed out a little, a touch darker so white type reads over it
+  // a little out of focus (the menus shade it themselves where the type goes)
   const out = document.createElement('canvas'); out.width = w; out.height = h;
   const o = out.getContext('2d');
-  o.filter = `blur(${Math.max(1, Math.round(w / 400))}px) saturate(0.6) contrast(0.85) brightness(1.1)`;
+  o.filter = `blur(${Math.max(1, Math.round(w / 500))}px) saturate(1.05) contrast(0.96)`;
   o.drawImage(raw, 0, 0); o.filter = 'none';
-  o.fillStyle = 'rgba(225,228,232,0.16)'; o.fillRect(0, 0, w, h);     // the hazy, high-key wash of a daylight front end
   cache.set(id, out);
   return out;
 }

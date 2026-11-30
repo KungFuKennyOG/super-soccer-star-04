@@ -1,208 +1,116 @@
 // The '04 menus and HUD: one shared style for every canvas the game shows on an in-world panel.
-// Kenny's reference is a 2003-04 console football front end (taken as a style, never its content): letterbox black
-// bands top and bottom, the title heavy and upright in the top one, button hints in the bottom one; a real-looking,
-// soft, washed-out stadium and shirt picture in the middle (game/ps2/menuscene.js); a compact stack of near-black
-// translucent rows with a thin light outline, plain bold white mixed-case type, the picked row flat maroon with the
-// button glyph at its left and small arrows at its right, little gold stars as markers. Restraint: no gloss, no
-// glow, no italics, no squeezed type. Type is the system sans (Roboto on the Quest, Inter / Arial elsewhere).
+// The bones are Kenny's reference, a 2003-04 console football front end (taken as a style, never its content):
+// letterbox bands top and bottom, the title heavy and upright in the top one, button hints in the bottom one, a
+// stack of dark rows with the picked one in colour. The third pass (uikit.js has why) put life on those bones: the
+// colour is your team's, the picked row stands proud of the stack and glides, rows arrive one after another, bars
+// lean, a ticker runs along the foot, and in the game the bands come apart into panels round you in the stadium
+// (game/menus.js) instead of a picture of one on a flat screen. Still flat fills: no gloss, no glow, no italics.
+// Type is the system sans (Roboto on the Quest, Inter / Arial elsewhere).
 import * as THREE from 'three';
-import { paintFlag, FLAGS } from './flags.js';
 import { YEAR, NAME } from './brand.js';
-import { ALL } from '../../rules/teams.js';
+import { PAL, ACC, text, measure, rr, slant, vgrad, accentGrad, box, blade, glyph, glyphW, arrowUD, arrowLR, star, stars, ease } from './uikit.js';
+import { teamChip, icon } from './uichips.js';
+export * from './uikit.js';
+export * from './uichips.js';
 export { YEAR, NAME };
 
-export const PAL = {
-  ink: '#ffffff', soft: '#dcdcdc', muted: '#a8a8a8', dim: '#707070', deep: '#000000',
-  row: 'rgba(10,10,12,0.76)', line: 'rgba(230,230,230,0.9)', sep: 'rgba(205,205,205,0.75)',
-  maroonHi: '#962c25', maroonLo: '#6e1c19', gold: '#e2b23e', accent: '#e2b23e', good: '#86d991', bad: '#ff7062', info: '#d6dde8',
-};
-const STACK = 'Roboto, Inter, "Helvetica Neue", Arial, "Liberation Sans", sans-serif';
-export const font = (px, weight = 700) => `${weight} ${Math.round(px)}px ${STACK}`;
-
-// Width of `s` as text() would draw it.
-export function measure(ctx, s, size, { weight = 700 } = {}) {
-  ctx.font = font(size, weight);
-  return ctx.measureText(String(s)).width;
-}
-
-// Text centred vertically on y. o: { size, weight, color, align: left|center|right, max (width: narrowed a little,
-// then shrunk to fit), shadow (a 1-2 px dark drop, on by default) }. Returns the width drawn.
-export function text(ctx, s, x, y, o = {}) {
-  const str = String(s), weight = o.weight || 700;
-  let size = o.size || 30, sq = 1;
-  ctx.font = font(size, weight);
-  let w = ctx.measureText(str).width;
-  if (o.max && w > o.max) {
-    sq = Math.max(0.88, o.max / w);
-    if (w * sq > o.max) { size *= o.max / (w * sq); ctx.font = font(size, weight); w = ctx.measureText(str).width; }
-  }
-  const dw = w * sq, align = o.align || 'left';
-  const x0 = align === 'center' ? x - dw / 2 : align === 'right' ? x - dw : x;
-  ctx.save();
-  ctx.translate(x0, y); ctx.scale(sq, 1);
-  ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-  if (o.shadow !== false) { ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 2; ctx.shadowOffsetX = ctx.shadowOffsetY = Math.max(1, size * 0.05); }
-  ctx.fillStyle = o.color || PAL.ink;
-  ctx.fillText(str, 0, size * 0.04);
-  ctx.restore();
-  return dw;
-}
-
-// Splits `s` into lines that fit `max` at this size.
-export function wrap(ctx, s, max, size, o = {}) {
-  const out = [];
-  for (const word of String(s).split(' ')) {
-    const last = out[out.length - 1];
-    if (last !== undefined && measure(ctx, `${last} ${word}`, size, o) <= max) out[out.length - 1] = `${last} ${word}`;
-    else out.push(word);
-  }
-  return out;
-}
-
-// Mixed case for the game's upper-case strings: "SCORE ATTACK" → "Score Attack". Words with a digit, single
-// letters (button names: A, B, X) and the words in `keep` (team ids, VR) stay as they are.
-const KEEP = new Set(['VR', 'PTS', 'GK', 'PS1', 'USA']);
-const kept = (w, keep) => /\d/.test(w) || w.replace(/[^A-Za-z]/g, '').length === 1 || keep.has(w.replace(/[^A-Z0-9]/g, ''));
-export function tc(s, keep = KEEP) {
-  return String(s).split(' ').map(w => (kept(w, keep) ? w : w.charAt(0) + w.slice(1).toLowerCase())).join(' ');
-}
-// Sentence case: "THE CROWD ARE ON THEIR FEET!" → "The crowd are on their feet!" (same exceptions as tc; the
-// words of team names keep a capital: "V MUNICH" → "V Munich").
-const PROPER = new Set(ALL.flatMap(t => t.name.split(' ')).filter(w => w.length > 2));
-export function sc(s, keep = KEEP) {
-  let first = true;
-  return String(s).split(' ').map(w => {
-    const bare = w.replace(/[^A-Z]/g, '');
-    const out = kept(w, keep) ? w : first || PROPER.has(bare) ? w.charAt(0) + w.slice(1).toLowerCase() : w.toLowerCase();
-    first = /[.!?]$/.test(w);
-    return out;
-  }).join(' ');
-}
-
-// A rounded rectangle path; r may be a number or [tl, tr, br, bl].
-export function rr(ctx, x, y, w, h, r) {
-  const [a, b, c, d] = Array.isArray(r) ? r : [r, r, r, r];
-  ctx.beginPath();
-  ctx.moveTo(x + a, y); ctx.lineTo(x + w - b, y); ctx.quadraticCurveTo(x + w, y, x + w, y + b);
-  ctx.lineTo(x + w, y + h - c); ctx.quadraticCurveTo(x + w, y + h, x + w - c, y + h);
-  ctx.lineTo(x + d, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - d);
-  ctx.lineTo(x, y + a); ctx.quadraticCurveTo(x, y, x + a, y);
-  ctx.closePath();
-}
-const vgrad = (ctx, y0, y1, stops) => { const g = ctx.createLinearGradient(0, y0, 0, y1); stops.forEach(([k, c]) => g.addColorStop(k, c)); return g; };
-
-// A near-black translucent box with a thin light outline (tables, messages, cards). fill null: outline only.
-export function box(ctx, x, y, w, h, { r = 6, fill = PAL.row, line = PAL.line, lw = 2 } = {}) {
-  if (fill) { rr(ctx, x, y, w, h, r); ctx.fillStyle = fill; ctx.fill(); }
-  if (line) { ctx.lineWidth = lw; ctx.strokeStyle = line; rr(ctx, x + lw / 2, y + lw / 2, w - lw, h - lw, r); ctx.stroke(); }
-}
-// The picked-row maroon: flat, a very slight darkening to the foot.
-export function maroon(ctx, x, y, w, h, r = 0) {
-  rr(ctx, x, y, w, h, r); ctx.fillStyle = vgrad(ctx, y, y + h, [[0, PAL.maroonHi], [1, PAL.maroonLo]]); ctx.fill();
-}
-
-// A round outlined button glyph (A, B, X, Y), or a small outlined key cap for anything else. Returns its width.
-export function glyph(ctx, k, x, cy, h) {
-  ctx.save();
-  ctx.lineWidth = Math.max(2, h * 0.08); ctx.strokeStyle = '#c4c4c4'; ctx.fillStyle = '#111';
-  if (k.length === 1) {
-    ctx.beginPath(); ctx.arc(x + h / 2, cy, h / 2 - ctx.lineWidth / 2, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
-    text(ctx, k, x + h / 2, cy, { size: h * 0.56, align: 'center', shadow: false });
-    return h;
-  }
-  const w = glyphW(ctx, k, h);
-  rr(ctx, x, cy - h / 2 + 1, w, h - 2, h * 0.22); ctx.fill(); ctx.stroke(); ctx.restore();
-  text(ctx, k, x + w / 2, cy, { size: h * 0.48, align: 'center', shadow: false });
-  return w;
-}
-const glyphW = (ctx, k, h) => (k.length === 1 ? h : measure(ctx, k, h * 0.48) + h * 0.6);
-
-// Small arrows: up and down stacked, or one pointing left / right.
-export function arrowUD(ctx, x, cy, s, col = PAL.gold) {
-  ctx.save(); ctx.fillStyle = col;
-  ctx.beginPath(); ctx.moveTo(x - s * 0.42, cy - s * 0.12); ctx.lineTo(x + s * 0.42, cy - s * 0.12); ctx.lineTo(x, cy - s * 0.72); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(x - s * 0.42, cy + s * 0.12); ctx.lineTo(x + s * 0.42, cy + s * 0.12); ctx.lineTo(x, cy + s * 0.72); ctx.closePath(); ctx.fill();
-  ctx.restore();
-}
-export function arrowLR(ctx, x, cy, dir, s, col = PAL.gold) {
-  ctx.save(); ctx.fillStyle = col; ctx.beginPath();
-  ctx.moveTo(x + dir * s * 0.4, cy); ctx.lineTo(x - dir * s * 0.4, cy - s * 0.5); ctx.lineTo(x - dir * s * 0.4, cy + s * 0.5); ctx.closePath(); ctx.fill(); ctx.restore();
-}
-
-// A small flat gold star (a marker), or a grey outline when off.
-export function star(ctx, cx, cy, size, on = true) {
-  ctx.save(); ctx.beginPath();
-  for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? size * 0.21 : size * 0.5; ctx[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
-  ctx.closePath();
-  if (on) { ctx.fillStyle = PAL.gold; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#5a4210'; ctx.stroke(); }
-  else { ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(200,200,200,0.5)'; ctx.stroke(); }
-  ctx.restore();
-}
-export function stars(ctx, n, x, cy, size, { align = 'left', of = 5 } = {}) {
-  const gap = size * 1.1, span = gap * of - (gap - size), x0 = align === 'center' ? x - span / 2 : align === 'right' ? x - span : x;
-  for (let i = 0; i < of; i++) star(ctx, x0 + i * gap + size / 2, cy, size, i < n);
-}
-
-// The stack of rows: one bordered box, rows 2 px apart. rows: [{ label, value?, star?, dim?, chip? (a team), stars? }].
-// sel: the picked row (maroon, button glyph at its left, arrows at its right: o.arrows 'ud' | 'lr' | null).
-// Returns the box's bottom.
-export function stack(ctx, x, y, w, rh, rows, sel, { arrows = 'ud', size = rh * 0.54, indent = rh * 1.0, glyphK = 'A', gap = 2 } = {}) {
-  const h = rows.length * rh + (rows.length - 1) * gap;
-  ctx.save(); rr(ctx, x, y, w, h, 6); ctx.clip();
+// The stack of rows: one bordered box, rows 2 px apart.
+// rows: [{ label, value?, star?, dim?, chip? (a team), stars?, icon? (a mode's line icon), head? (a dim header row) }].
+// sel: the picked row: your accent, standing `pop` px proud of the stack each side, a button glyph on it and
+// arrows at its right (o.arrows 'ud' | 'lr' | null). o.selPos: where the pick is on its way between rows (a
+// fraction); o.enter 0..1: the rows arriving one after another from the left; o.hits: an array to add each row's
+// rectangle to, { x, y, w, h, i: hit0 + its index } (what you can look at to pick). Returns the box's bottom.
+export function stack(ctx, x, y, w, rh, rows, sel, { arrows = 'ud', size = rh * 0.54, indent = rh * 1.0, glyphK = 'A', gap = 2, selPos = sel, enter = 1, pop = 10, hits = null, hit0 = 0 } = {}) {
+  const n = rows.length, step = rh + gap, h = n * rh + (n - 1) * gap;
+  if (hits) rows.forEach((r, i) => { if (!r.head) hits.push({ x: x - pop, y: y + i * step, w: w + pop * 2, h: step, i: hit0 + i }); });
+  const inK = i => ease(enter * (1 + n * 0.16) - i * 0.16), dxOf = k => (1 - k) * -54;
   rows.forEach((r, i) => {
-    const ry = y + i * (rh + gap);
-    if (i === sel) maroon(ctx, x, ry, w, rh); else { ctx.fillStyle = r.fill || PAL.row; ctx.fillRect(x, ry, w, rh); }
+    const k = inK(i); if (k <= 0) return;
+    const ry = y + i * step;
+    ctx.save(); ctx.globalAlpha = k; ctx.translate(dxOf(k), 0);
+    rr(ctx, x, ry, w, rh, i === 0 ? [6, 6, 0, 0] : i === n - 1 ? [0, 0, 6, 6] : 0); ctx.fillStyle = r.fill || (r.head ? 'rgba(0,0,0,0.86)' : PAL.row); ctx.fill();
+    if (!r.head) { ctx.fillStyle = ACC.soft; ctx.fillRect(x, ry, 4, rh); }
     if (i > 0) { ctx.fillStyle = PAL.sep; ctx.fillRect(x, ry - gap, w, gap); }
+    ctx.restore();
   });
-  ctx.restore();
-  box(ctx, x, y, w, h, { fill: null });
+  ctx.save(); ctx.globalAlpha = ease(enter * 2); box(ctx, x, y, w, h, { fill: null }); ctx.restore();
+  if (sel >= 0 && inK(sel) > 0) {
+    const k = inK(sel), py = y + selPos * step - 3, ph = rh + 6;
+    ctx.save(); ctx.globalAlpha = k; ctx.translate(dxOf(k), 0);
+    ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+    rr(ctx, x - pop, py, w + pop * 2, ph, 5); ctx.fillStyle = accentGrad(ctx, py, ph); ctx.fill();
+    ctx.shadowColor = 'transparent';
+    rr(ctx, x - pop, py, w + pop * 2, ph, 5); ctx.clip();
+    ctx.fillStyle = ACC.dark ? 'rgba(16,17,22,0.85)' : 'rgba(255,255,255,0.92)'; ctx.fillRect(x - pop, py, 5, ph);
+    ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(x - pop, py, w + pop * 2, 2);
+    ctx.restore();
+  }
   rows.forEach((r, i) => {
-    const ry = y + i * (rh + gap), cy = ry + rh / 2, on = i === sel;
-    if (on && glyphK) glyph(ctx, glyphK, x + rh * 0.2, cy, rh * 0.64);
+    const k = inK(i); if (k <= 0) return;
+    const ry = y + i * step, cy = ry + rh / 2, on = i === sel, lit = sel >= 0 && Math.abs(i - selPos) < 0.5;
+    const ink = lit ? ACC.ink : r.dim || r.head ? PAL.muted : r.color || PAL.ink, mark = lit ? ACC.ink : PAL.gold;
+    ctx.save(); ctx.globalAlpha = k; ctx.translate(dxOf(k), 0);
     let lx = x + indent;
+    if (r.icon) icon(ctx, r.icon, x + rh * 0.56, cy, rh * 0.52, lit ? ACC.ink : PAL.muted);
+    else if (on && glyphK) glyph(ctx, glyphK, x + rh * 0.2, cy, rh * 0.64);
     if (r.chip) lx += teamChip(ctx, r.chip, lx, cy - rh * 0.29, rh * 0.58) + rh * 0.25;
     let right = x + w - (on && arrows === 'ud' ? rh * 0.8 : rh * 0.35);
+    if (on && arrows === 'ud') arrowUD(ctx, x + w - rh * 0.42, cy, rh * 0.42, mark);
+    if (on && r.icon && glyphK) { right -= rh * 0.7; glyph(ctx, glyphK, right, cy, rh * 0.6); right -= rh * 0.2; }
     if (r.star) { star(ctx, right - rh * 0.3, cy, rh * 0.42); right -= rh * 0.7; }
     if (r.stars !== undefined) { stars(ctx, r.stars, right, cy, rh * 0.42, { align: 'right' }); right -= rh * 2.5; }
     let vw = 0;
     if (r.value !== undefined && r.value !== null && r.value !== '') {
       const lr = on && arrows === 'lr', vx = lr ? right - rh * 0.5 : right;
-      vw = text(ctx, r.value, vx, cy, { size, align: 'right', color: on ? PAL.ink : r.vcolor || PAL.soft, max: w * 0.45 });
-      if (lr) { arrowLR(ctx, right - rh * 0.12, cy, 1, rh * 0.34); arrowLR(ctx, vx - vw - rh * 0.38, cy, -1, rh * 0.34); vw += rh * 1.0; }
+      vw = text(ctx, r.value, vx, cy, { size, align: 'right', color: lit ? ACC.ink : r.vcolor || PAL.soft, max: w * 0.45 });
+      if (lr) { arrowLR(ctx, right - rh * 0.12, cy, 1, rh * 0.34, mark); arrowLR(ctx, vx - vw - rh * 0.38, cy, -1, rh * 0.34, mark); vw += rh * 1.0; }
+      // where this option sits among its choices: a row of pips under the value
+      if (r.of > 1) { const pw = 9, pg = 4, span = r.of * pw + (r.of - 1) * pg, px0 = vx - span; for (let j = 0; j < r.of; j++) { ctx.fillStyle = j === r.at ? (lit ? ACC.ink : PAL.gold) : lit ? 'rgba(128,128,128,0.55)' : 'rgba(255,255,255,0.22)'; ctx.fillRect(px0 + j * (pw + pg), ry + rh - 9, pw, 3); } }
     }
-    text(ctx, r.label, lx, cy, { size, color: r.dim && !on ? PAL.muted : r.color || PAL.ink, max: Math.max(20, right - lx - vw - rh * 0.4) });
-    if (on && arrows === 'ud') arrowUD(ctx, x + w - rh * 0.42, cy, rh * 0.42);
+    text(ctx, r.label, lx, cy, { size, color: ink, max: Math.max(20, right - lx - vw - rh * 0.4) });
+    ctx.restore();
   });
   return y + h;
 }
 
-// The letterbox: the picture (menuscene.js) in the middle band, black bands top and bottom. Returns the bands.
+// The three bands of a menu canvas: a dark band top and bottom, each edged in your colour, and the middle between.
+// In the game (o.glass) the middle is left clear: the bands and the middle are shown as three separate panels round
+// you in the stadium (game/menus.js), and what is behind the middle one is the ground itself. For the title page
+// and the tools, `back` is a picture to put there (game/ps2/menuscene.js), shaded on the left where the rows go
+// and washed with a leaning bar of your colour. Returns the bands.
 export const BAND = { top: 0.16, bottom: 0.2 };
-export function bands(ctx, W, H, back) {
+export function bands(ctx, W, H, back, { glass = false } = {}) {
   const t = Math.round(H * BAND.top), b = Math.round(H * BAND.bottom), mh = H - t - b;
   ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  if (back) {
-    const k = Math.max(W / back.width, mh / back.height), bw = back.width * k, bh = back.height * k;
+  if (!glass) {
     ctx.save(); ctx.beginPath(); ctx.rect(0, t, W, mh); ctx.clip();
-    ctx.drawImage(back, (W - bw) / 2, t + (mh - bh) / 2, bw, bh);
+    if (back) { const k = Math.max(W / back.width, mh / back.height), bw = back.width * k, bh = back.height * k; ctx.drawImage(back, (W - bw) / 2, t + (mh - bh) / 2, bw, bh); }
+    else { ctx.fillStyle = vgrad(ctx, t, H - b, [[0, '#7f97b4'], [0.55, '#5f7388'], [0.6, '#3f7a34'], [1, '#2f6226']]); ctx.fillRect(0, t, W, mh); }
+    const sh = ctx.createLinearGradient(0, 0, W, 0); sh.addColorStop(0, 'rgba(4,5,8,0.58)'); sh.addColorStop(0.6, 'rgba(4,5,8,0.2)'); sh.addColorStop(1, 'rgba(4,5,8,0.05)');
+    ctx.fillStyle = sh; ctx.fillRect(0, t, W, mh);
+    ctx.globalAlpha = 0.2; blade(ctx, -mh * 0.3, t, W * 0.3, mh, { l: false });
+    ctx.globalAlpha = 0.12; blade(ctx, W * 0.3 + 14, t, 26, mh); blade(ctx, W * 0.3 + 58, t, 10, mh);
     ctx.restore();
-  } else { ctx.fillStyle = vgrad(ctx, t, H - b, [[0, '#8c949c'], [0.55, '#6b7378'], [0.6, '#4b6a3a'], [1, '#3c5a2e']]); ctx.fillRect(0, t, W, mh); }
+  }
+  for (const [y0, hh] of [[0, t], [H - b, b]]) { ctx.fillStyle = vgrad(ctx, y0, y0 + hh, [[0, PAL.band0], [1, PAL.band1]]); ctx.fillRect(0, y0, W, hh); }
+  ctx.fillStyle = accentGrad(ctx, t - 5, 5); ctx.fillRect(0, t - 5, W, 5);
+  ctx.fillStyle = accentGrad(ctx, H - b, 5); ctx.fillRect(0, H - b, W, 5);
+  ctx.fillStyle = PAL.gold; ctx.fillRect(0, t - 6.5, W, 1.5); ctx.fillRect(0, H - b + 5, W, 1.5);
   return { top: t, bottom: H - b, mid: mh };
 }
 
-// Our mark (a star on maroon in a silver ring) and the title, heavy and upright with a faint silver gradient.
+// Our mark (a star on the accent in a silver ring) and the title, heavy and upright with a faint silver gradient.
 export function mark(ctx, cx, cy, r) {
   ctx.save();
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.fillStyle = vgrad(ctx, cy - r, cy + r, [[0, '#f4f4f4'], [0.5, '#bdbdbd'], [1, '#8a8a8a']]); ctx.fill();
-  ctx.beginPath(); ctx.arc(cx, cy, r * 0.8, 0, Math.PI * 2); ctx.fillStyle = vgrad(ctx, cy - r, cy + r, [[0, PAL.maroonHi], [1, PAL.maroonLo]]); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx, cy, r * 0.8, 0, Math.PI * 2); ctx.fillStyle = vgrad(ctx, cy - r, cy + r, [[0, '#23252d'], [1, '#0b0c10']]); ctx.fill();
   ctx.restore();
   star(ctx, cx, cy + r * 0.04, r * 1.15);
 }
 export function title(ctx, s, x, cy, size, max = Infinity) {
   ctx.save();
-  ctx.font = font(size, 900); ctx.textBaseline = 'middle';
+  ctx.font = `900 ${Math.round(size)}px Roboto, Inter, "Helvetica Neue", Arial, "Liberation Sans", sans-serif`; ctx.textBaseline = 'middle';
   const w = ctx.measureText(s).width, k = Math.min(1, max / w);
   ctx.translate(x, cy); ctx.scale(k, 1);
   ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowOffsetX = ctx.shadowOffsetY = 2;
@@ -211,20 +119,46 @@ export function title(ctx, s, x, cy, size, max = Infinity) {
   ctx.restore();
   return w * k;
 }
-// The top band: our mark and the title on the left, a grey note on the right.
-export function header(ctx, W, top, s, right = null) {
-  const cy = top * 0.56, r = top * 0.28;
-  mark(ctx, W * 0.075, cy, r);
-  const tx = W * 0.075 + r + W * 0.025;
-  title(ctx, s, tx, cy, top * 0.38, (right ? W * 0.62 : W * 0.88) - tx);
-  if (right) text(ctx, right, W - W * 0.04, cy, { size: top * 0.24, align: 'right', color: PAL.muted, max: W * 0.3 });
+// The top band: our mark on a leaning bar of your colour, the title after it, a note on a leaning tab at the right.
+// o.enter 0..1 slides the bar and title in.
+export function header(ctx, W, top, s, right = null, { enter = 1 } = {}) {
+  const k = ease(enter * 1.6), cy = (top - 5) * 0.54, r = top * 0.27, bw = W * 0.105;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, top - 5); ctx.clip();
+  blade(ctx, -top * 0.4 - (1 - k) * bw * 1.4, 0, bw + top * 0.4, top - 5, { l: false });
+  blade(ctx, bw + 10 - (1 - k) * bw * 2, 0, 12, top - 5, { fill: PAL.gold });
+  ctx.restore();
+  mark(ctx, bw * 0.5 - (1 - k) * bw, cy, r);
+  const tx = bw + top * 0.46;
+  ctx.save(); ctx.globalAlpha = k;
+  title(ctx, s, tx + (1 - k) * 40, cy, top * 0.38, (right ? W * 0.64 : W * 0.9) - tx);
+  if (right) {
+    const size = top * 0.22, tw = Math.min(W * 0.28, measure(ctx, right, size)) + 40, bh = top * 0.4, bx = W - tw - W * 0.04;
+    blade(ctx, bx, cy - bh / 2, tw, bh, { fill: 'rgba(255,255,255,0.1)' });
+    ctx.save(); slant(ctx, bx, cy - bh / 2, tw, bh); ctx.clip(); ctx.fillStyle = accentGrad(ctx, cy - bh / 2, bh); ctx.fillRect(bx - 20, cy + bh / 2 - 3, tw + 60, 3); ctx.restore();
+    text(ctx, right, bx + tw / 2 + bh * 0.15, cy, { size, align: 'center', color: PAL.soft, max: W * 0.28 });
+  }
+  ctx.restore();
 }
-// The bottom band: button hints in a row (glyph + plain label), a status line under them.
-// items: [['A', 'Select'], ['B', 'Back'], ['star', 'New']]
-export function hints(ctx, W, H, items, status = null) {
-  const bottomY = H - Math.round(H * BAND.bottom), band = H - bottomY, gh = band * 0.22, size = band * 0.18, y = bottomY + band * 0.22;
+
+// The ticker along the foot of the bottom band: a gold tab with our star, then the line. In the game the line
+// scrolls on its own little plane (game/menus.js), so this paints the strip and the tab and leaves the line out
+// (s null); tools and the title page pass a line to paint it still.
+export const TICK = { h: 34, tab: 132 };
+export function ticker(ctx, W, H, s = null) {
+  const y = H - TICK.h;
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, y, W, TICK.h);
+  ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(0, y, W, 1);
+  if (s) { ctx.save(); ctx.beginPath(); ctx.rect(TICK.tab, y, W - TICK.tab, TICK.h); ctx.clip(); text(ctx, s, TICK.tab + 26, y + TICK.h / 2, { size: 20, color: PAL.soft, weight: 500 }); ctx.restore(); }
+  blade(ctx, -20, y, TICK.tab + 8, TICK.h, { fill: vgrad(ctx, y, H, [[0, PAL.gold], [1, PAL.goldLo]]), l: false });
+  star(ctx, 22, y + TICK.h / 2, 20, true, '#101116');
+  text(ctx, 'TIPS', 40, y + TICK.h / 2, { size: 19, weight: 900, color: '#101116' });
+}
+// The bottom band: button hints in a row (glyph + plain label), a status line under them, the ticker at the foot.
+// items: [['A', 'Select'], ['B', 'Back'], ['star', 'New']]. o.tick: the ticker's line (null: left for the plane).
+export function hints(ctx, W, H, items, status = null, { tick = null, enter = 1 } = {}) {
+  const bottomY = H - Math.round(H * BAND.bottom), band = H - bottomY - TICK.h, gh = band * 0.3, size = band * 0.24, y = bottomY + 5 + band * 0.3;
   const parts = items.map(([k, s]) => ({ k, s, w: (k === 'star' ? gh : k ? glyphW(ctx, k, gh) : 0) + gh * 0.4 + measure(ctx, s, size) }));
-  const gap = W * 0.08, total = parts.reduce((a, p) => a + p.w, 0) + gap * (parts.length - 1);
+  const gap = W * 0.07, total = parts.reduce((a, p) => a + p.w, 0) + gap * (parts.length - 1);
   let x = (W - total) / 2;
   for (const p of parts) {
     if (p.k === 'star') { star(ctx, x + gh / 2, y, gh * 0.8); x += gh; } else if (p.k) x += glyph(ctx, p.k, x, y, gh);
@@ -232,57 +166,31 @@ export function hints(ctx, W, H, items, status = null) {
     x += text(ctx, p.s, x, y, { size }) + gap;
   }
   if (status) {
-    const sy = bottomY + band * 0.52, gx = W * 0.055;
-    ctx.save(); ctx.beginPath(); ctx.arc(gx, sy, gh * 0.36, 0, Math.PI * 2); ctx.lineWidth = Math.max(2, gh * 0.12); ctx.strokeStyle = '#a8382e'; ctx.stroke(); ctx.restore();
-    text(ctx, status, gx + gh * 0.85, sy, { size: size * 0.95, max: W * 0.86 });
+    const sy = bottomY + 5 + band * 0.74, gx = W * 0.05, k = ease(enter * 1.4);
+    ctx.save(); ctx.globalAlpha = k;
+    star(ctx, gx, sy, gh * 0.72);
+    text(ctx, status, gx + gh * 0.7, sy, { size: size * 0.92, color: PAL.soft, max: W * 0.88 });
+    ctx.restore();
   }
+  ticker(ctx, W, H, tick);
 }
 
-// The invented shield outline (square top, pointed foot), as a path.
-function shieldPath(ctx, x, y, w, h) {
-  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h * 0.5);
-  ctx.quadraticCurveTo(x + w, y + h * 0.85, x + w / 2, y + h); ctx.quadraticCurveTo(x, y + h * 0.85, x, y + h * 0.5); ctx.closePath();
+// A card: a dark box with a leaning header bar of your colour. Returns the y under the header.
+export function card(ctx, x, y, w, h, head, { hh = 46, size = 25, note = null, fill = 'rgba(10,11,15,0.9)' } = {}) {
+  box(ctx, x, y, w, h, { fill });
+  ctx.save(); rr(ctx, x, y, w, h, 6); ctx.clip();
+  ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x, y, w, hh);
+  const hw = Math.min(w - 30, measure(ctx, head, size, { weight: 900 }) + 54);
+  blade(ctx, x - hh, y, hw + hh, hh, { foot: 3, l: false });
+  ctx.restore();
+  text(ctx, head, x + 20, y + hh / 2, { size, weight: 900, color: ACC.ink, max: hw - 30 });
+  if (note) text(ctx, note, x + w - 16, y + hh / 2, { size: size * 0.82, align: 'right', color: PAL.muted, max: w - hw - 40 });
+  return y + hh;
 }
-// A team chip h tall: a nation's flag (thin dark outline), a club's shield in its kit colours with a star. Returns its width.
-export function teamChip(ctx, team, x, y, h) {
-  const k = team.kit;
-  if (FLAGS[team.id]) {
-    const w = h * 1.5;
-    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); paintFlag(ctx, team.id, x, y, w, h); ctx.restore();
-    ctx.save(); ctx.lineWidth = Math.max(1.5, h * 0.05); ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.strokeRect(x, y, w, h); ctx.restore();
-    return w;
-  }
-  const w = h * 0.82;
-  ctx.save();
-  shieldPath(ctx, x, y, w, h); ctx.fillStyle = k.shirt; ctx.fill(); ctx.clip();
-  ctx.fillStyle = k.alt;
-  if (k.pattern === 'halves') ctx.fillRect(x + w / 2, y, w / 2, h);
-  else if (k.pattern === 'stripes' || k.pattern === 'checks') for (let i = 1; i < 5; i += 2) ctx.fillRect(x + i * w / 5, y, w / 5, h);
-  else if (k.pattern === 'hoops' || k.pattern === 'band') ctx.fillRect(x, y + h * 0.38, w, h * 0.2);
-  ctx.restore();
-  ctx.save(); shieldPath(ctx, x, y, w, h); ctx.lineWidth = Math.max(1.5, h * 0.07); ctx.strokeStyle = k.trim === k.shirt ? '#111' : k.trim; ctx.stroke(); ctx.restore();
-  star(ctx, x + w / 2, y + h * 0.36, h * 0.36);
-  return w;
-}
-
-// A kit shirt icon in the team's colours (for team select).
-export function shirt(ctx, k, cx, y, s) {
-  const pts = [[-0.22, 0], [-0.5, 0.12], [-0.62, 0.42], [-0.42, 0.5], [-0.36, 0.36], [-0.36, 1], [0.36, 1], [0.36, 0.36], [0.42, 0.5], [0.62, 0.42], [0.5, 0.12], [0.22, 0], [0, 0.1]];
-  ctx.save();
-  ctx.beginPath(); pts.forEach(([px, py], i) => ctx[i ? 'lineTo' : 'moveTo'](cx + px * s, y + py * s)); ctx.closePath();
-  ctx.fillStyle = k.shirt; ctx.fill();
-  ctx.save(); ctx.clip();
-  ctx.fillStyle = k.alt;
-  if (k.pattern === 'halves') ctx.fillRect(cx, y, s, s);
-  else if (k.pattern === 'stripes' || k.pattern === 'checks') for (let i = -3; i <= 3; i += 2) ctx.fillRect(cx + i * s * 0.09 - s * 0.045, y, s * 0.09, s);
-  else if (k.pattern === 'hoops') for (let i = 0; i < 5; i++) ctx.fillRect(cx - s, y + s * (0.18 + i * 0.18), 2 * s, s * 0.09);
-  else if (k.pattern === 'band') ctx.fillRect(cx - s, y + s * 0.4, 2 * s, s * 0.16);
-  else if (k.pattern === 'sleeves') { ctx.fillRect(cx - s, y, s * 0.64, s); ctx.fillRect(cx + s * 0.36, y, s, s); }
-  ctx.restore();
-  ctx.lineWidth = Math.max(2, s * 0.03); ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(cx - 0.22 * s, y); ctx.quadraticCurveTo(cx, y + 0.2 * s, cx + 0.22 * s, y);
-  ctx.lineWidth = s * 0.05; ctx.strokeStyle = k.trim; ctx.stroke();
-  ctx.restore();
+// A number with its name under it (the stat tiles on cards). Returns nothing.
+export function stat(ctx, cx, y, value, label, { size = 40, color = PAL.ink, max = 200 } = {}) {
+  text(ctx, value, cx, y + size * 0.5, { size, weight: 900, align: 'center', color, max });
+  text(ctx, label, cx, y + size * 1.28, { size: size * 0.42, align: 'center', color: PAL.muted, weight: 500, max });
 }
 
 /* ---------- three.js side: a canvas on a plane ---------- */
