@@ -65,8 +65,10 @@ test('the offside trap steps the line up as the ball goes back', () => {
   const w = createBrawl({ n: 11, tactics: { home: { trap: true } } });
   toPlay(w); give(w, 'a6');
   const still = lineDepth(w, 'home');
-  w.ball.vz = dirOf(w, 'home') * 6;          // the ball going back toward their own goal
-  assert.ok(lineDepth(w, 'home') > still);
+  // they play it back toward their own goal: the line steps up on the trigger (rules/brawl/press.js)
+  w.brain.back = { team: 'away', t: 0 };
+  for (let i = 0; i < 40; i++) { w.brain.back.t = 0; planTeam(w, 1 / 60); }
+  assert.ok(lineDepth(w, 'home') > still + 3, `${still.toFixed(1)} → ${lineDepth(w, 'home').toFixed(1)}`);
 });
 
 test('an attacker near our box is marked goal-side', () => {
@@ -74,7 +76,7 @@ test('an attacker near our box is marked goal-side', () => {
   toPlay(w);
   const gz = ownLine(w, 'home'), dir = dirOf(w, 'home'), att = w.byId.a9;
   Object.assign(att, { x: 4, z: gz + dir * 14 });
-  Object.assign(w.byId.a6, { x: -10, z: gz + dir * 30 }); give(w, 'a6');
+  Object.assign(w.byId.a6, { x: -10, z: gz + dir * 30 }); give(w, 'a6'); Object.assign(w.ball, { x: -10, z: gz + dir * 30 });
   planTeam(w, 1 / 60);
   const marker = Object.keys(w.brain.marks).find(id => w.brain.marks[id] === 'a9');
   assert.ok(marker, 'someone marks him');
@@ -165,7 +167,7 @@ test('your position is covered when you leave it with them on the ball', () => {
 });
 
 test('press: a high-pressing side sends more men at the ball in their own half', () => {
-  const count = press => { const w = createBrawl({ n: 11, tactics: { away: { press } } }); toPlay(w); give(w, 'h6'); w.byId.h6.z = dirOf(w, 'home') * 20; planTeam(w, 1 / 60); return w.brain.jobs.away.length; };
+  const count = press => { const w = createBrawl({ n: 11, tactics: { away: { press } } }); toPlay(w); give(w, 'h6'); w.byId.h6.z = -dirOf(w, 'home') * 30; w.ball.z = w.byId.h6.z; w.ball.x = w.byId.h6.x; planTeam(w, 1 / 60); return w.brain.jobs.away.length; };
   assert.ok(count(1) > count(-1));
 });
 

@@ -13,6 +13,8 @@ import { startLunge, isUp } from './hits.js';
 import { answerCall } from './fixed.js';
 import { lookForYou, isHero, HERO } from './hero.js';
 import { planTeam, offBall, onBall, runSpeed } from './team.js';
+import { pressSpot, triggered } from './press.js';
+import { decide } from './decide.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -32,12 +34,19 @@ export function think(w, p, dt, ev, rnd = Math.random) {
     }
     const d = dist(p, car);
     // in range: go in (a big one if he's in the mood), from goal-side if there's time
-    // (in plain football a defender in his own box is careful: fewer tackles, almost no slides)
-    const care = (!w.brawl && inBox(w, p.team, car.x, car.z) ? FOUL.boxCare : 1) * (isHero(w, car) ? HERO.lungeOnYou : 1);
-    if (d < BRAIN.tackleAt && p.cool <= 0 && rnd() < dt * BRAIN.lungeRate * care) {
+    // (in plain football a defender in his own box is careful: fewer tackles, almost no slides; a man
+    // facing his own goal or taking his first touch is easier to go in on: rules/brawl/press.js)
+    const care = (!w.brawl && inBox(w, p.team, car.x, car.z) ? FOUL.boxCare : 1) * (isHero(w, car) ? HERO.lungeOnYou : 1)
+      * (w.brawl ? 1 : (triggered(w, car) ? BRAIN.onTrigger : 1) * (jobs[0] === p.id ? 1 : BRAIN.second));
+    if (d < BRAIN.tackleAt && p.cool <= 0 && rnd() < dt * (w.brawl ? BRAIN.lungeRate : BRAIN.lungeCalm) * care) {
       const big = rnd() < (w.brawl ? BRAIN.aggro : 0.2 * care);        // (in plain football a big one is a slide)
       startLunge(p, { x: car.x + car.vx * 0.12 - p.x, z: car.z + car.vz * 0.12 - p.z }, big);
       return { x: p.vx, z: p.vz, sprint: big };
+    }
+    // plain football: the first man gets goal-side and shows him outside; a second comes at him from his side
+    if (!w.brawl) {
+      const t = jobs[0] === p.id ? pressSpot(w, p.team, car) : { x: car.x + car.vx * 0.3 + (p.x > car.x ? 1.2 : -1.2), z: car.z + car.vz * 0.3 };
+      return toward(p, t, RUN.sprint, d > 3);
     }
     const t = { x: car.x + car.vx * 0.3, z: car.z + car.vz * 0.3 - dir * (d > 6 ? 1.5 : 0) };
     return toward(p, t, RUN.sprint, true);
@@ -50,9 +59,9 @@ export function think(w, p, dt, ev, rnd = Math.random) {
   // a run he's been sent on, a one-two, covering for you, marking, an overlap (rules/brawl/team.js)
   const ob = offBall(w, p);
   if (ob) return toward(p, ob, runSpeed(dist(p, ob), ob.sprint), ob.sprint);
-  // in shape; a forward on his side's ball makes a run beyond the last man
+  // in shape (a forward on his side's ball runs in rules/brawl/support.js; in the brawl as before)
   let s = shapeSpot(w, p);
-  if (car && car.team === p.team && roleOf(p).run) s = { x: s.x, z: s.z + dir * 6 };
+  if (w.brawl && car && car.team === p.team && roleOf(p).run) s = { x: s.x, z: s.z + dir * 6 };
   // stay onside: never further up than the second-last man of theirs (or the ball)
   if (car && car.team === p.team) { const line = offsideLine(w, p.team) - 0.6; if (s.z * dir > line && s.z * dir > 0) s = { x: s.x, z: line * dir }; }
   return toward(p, s, dist(p, s) > 8 ? RUN.run : RUN.jog, false);
@@ -69,7 +78,7 @@ function carry(w, p, dt, ev, rnd) {
   if (p.think <= 0) {
     p.think = BRAIN.think * (0.7 + 0.6 * rnd());
     const ch = shotChance(w, p);
-    if (ch > 0.42 || (ch > 0.2 && rnd() < 0.25)) {
+    if (ch > 0.42 || (ch > 0.2 && rnd() < 0.25) || (!w.brawl && ch > BRAIN.shootFar && rnd() < BRAIN.shootFarP)) {
       const gk = w.players.find(o => o.team !== p.team && o.line === 'gk');
       const aim = (gk && gk.x > 0 ? -1 : 1) * (rnd() * 1.2 - 0.25);      // mostly away from the keeper, now and then at him
       // with a favour in hand, sometimes it goes on a super shot
@@ -81,12 +90,14 @@ function carry(w, p, dt, ev, rnd) {
     if (lookForYou(w, p, rnd)) { give(w, p, w.byId[w.fixed], ev, rnd); return { x: p.vx, z: p.vz }; }
     // a cross, a one-two, a runner, a direct ball (rules/brawl/team.js)
     if (!w.brawl && onBall(w, p, ev, rnd, near < BRAIN.pressured)) return { x: p.vx, z: p.vz };
+    // plain football: pass, switch or carry (rules/brawl/decide.js)
+    if (!w.brawl) { if (decide(w, p, ev, rnd, give)) return { x: p.vx, z: p.vz }; }
     const T = tactics(w, p.team), patient = Math.max(0, -T.tempo);
-    if (near < BRAIN.pressured) {
+    if (w.brawl && near < BRAIN.pressured) {
       const r = rnd();
       if (r < 0.55 + 0.2 * patient) { const q = bestPass(w, p); if (q && (q.z - p.z) * dir > -4 - 8 * patient) { give(w, p, q, ev, rnd); return { x: p.vx, z: p.vz }; } }
       if (r > 0.85) p.barge = true;              // straight through him
-    } else if (rnd() < BRAIN.passLook * BRAIN.think * (1 + 0.5 * T.tempo)) {
+    } else if (w.brawl && rnd() < BRAIN.passLook * BRAIN.think * (1 + 0.5 * T.tempo)) {
       const q = bestPass(w, p);
       if (q && (q.z - p.z) * dir > 9 - 3 * T.tempo && (gz - q.z) * dir > 8) { give(w, p, q, ev, rnd); return { x: p.vx, z: p.vz }; }
     }

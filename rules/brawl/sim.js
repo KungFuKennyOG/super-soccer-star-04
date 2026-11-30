@@ -15,6 +15,7 @@ import { plan, think, toward } from './ai.js';
 import { passTo, bestPass, shoot, kickBall } from './kicks.js';
 import { stepSetPiece, setPieceSpot, startSetPiece } from './setpiece.js';
 import { referee, sendOff } from './fouls.js';
+import { reorganise } from './reds.js';
 import { startShootout, stepShootout } from './shootout.js';
 import { ballStep } from './play.js';
 import { createRef, refEvents, stepRef, refSignals } from './referee.js';
@@ -121,6 +122,7 @@ function wantOf(w, p, input, dt, ev, rnd, live) {
     if (sp) return toward(p, sp, RUN.gk, false);
     const k = keeperStep(w, p, dt, ev, rnd);
     if (p.holding && w.phase === 'play') distribute(w, p, dt, ev, rnd);
+    else if (w.owner === p.id && w.phase === 'play') distribute(w, p, dt, ev, rnd, true);      // at his feet: played on quickly
     return toward(p, k, k.speed, false);
   }
   if (p.id === w.ctrl && !input.auto) return yours(w, p, input, dt, ev);
@@ -179,7 +181,7 @@ function whistle(w, e, ev, rnd) {
   ev.push({ type: 'whistle', kind: call.kind, by: by.id, on: on.id });
   if (call.card) {
     ev.push({ type: 'card', id: by.id, color: call.card === 'yellow' ? 'yellow' : 'red', second: call.card === 'red2' });
-    if (call.off) sendOff(w, by);
+    if (call.off) { sendOff(w, by); const r = reorganise(w, by.team); if (r) ev.push(r); }
   }
   w.fouls[by.team]++;
   const spot = call.kind === 'penalty' ? { x: 0, z: dirOf(w, on.team) * (w.L - 11) } : { x: Math.max(-w.W + 0.5, Math.min(w.W - 0.5, e.x)), z: e.z };
@@ -209,9 +211,10 @@ function celebrate(w, p) {
 }
 
 // The keeper with the ball in his hands: out to the best man after a moment, or a big kick upfield.
-function distribute(w, p, dt, ev, rnd) {
+// feet: a back pass or a ball outside his box, played on with his feet, sooner (no throw).
+function distribute(w, p, dt, ev, rnd, feet = false) {
   p.holdT = (p.holdT || 0) + dt;
-  if (p.holdT < BRAIN.keepHold) return;
+  if (p.holdT < (feet ? BRAIN.keepFeet : BRAIN.keepHold)) return;
   if (answerCall(w, p, ev)) { p.holding = false; p.holdT = 0; return; }        // you called for it
   const q = bestPass(w, p);
   if (q && rnd() < 0.85) passTo(w, p, q, ev);

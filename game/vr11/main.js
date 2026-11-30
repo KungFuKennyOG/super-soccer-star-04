@@ -18,7 +18,7 @@ import { stepBrawl } from '../../rules/brawl/sim.js';
 import { pickLine } from '../../rules/brawl/caster.js';
 import { bestPass } from '../../rules/brawl/kicks.js';
 import { guideSpot, positionOf } from '../../rules/brawl/fixed.js';
-import { formationFor, tacticsFor, TACTIC_LABELS } from '../../rules/brawl/formations.js';
+import { formationFor, tacticsFor, TACTIC_LABELS, ROLE } from '../../rules/brawl/formations.js';
 import { sendRun, setTactic } from '../../rules/brawl/team.js';
 import { heroScale, wantsCut, cutSetPiece } from '../../rules/brawl/hero.js';
 import { byId, CLUBS, matchKit } from '../../rules/teams.js';
@@ -66,7 +66,7 @@ async function boot() {
   const controls = createControls({ renderer, rig, canvas, isPlaying: () => true, onUnlock: () => {} });
   const hands = createHands(renderer, rig); hands.setKit(home.kit);
   const hud = createHud(camera, home, away);
-  const strip = () => `#${youP.num} ${pos.code} · ${S.form} · ${TACTIC_LABELS.mentality[w.tactics.home.mentality + 1]}${speed > 1.3 ? '  ▶▶' : ''}`;
+  const strip = () => `#${youP.num} ${youP.state === 'off' ? 'SENT OFF' : pos.code} · ${w.formation.home} · ${TACTIC_LABELS.mentality[w.tactics.home.mentality + 1]}${speed > 1.3 ? '  ▶▶' : ''}`;
   let speed = 1;       // hero mode with fast-forward on (a setting, off by default): dead time runs faster (rules/brawl/hero.js heroScale), eased
   w.ffwd = S.ff;
   // hero mode: a set piece you're not taking is a cut (fade out, everyone in place, fade in), not a wait
@@ -116,6 +116,14 @@ async function boot() {
           break;
         case 'whistle': sfx('whistle'); hud.banner(e.kind === 'penalty' ? 'PENALTY!' : 'FOUL', 1.6, e.by === w.fixed ? 'bad' : 'good'); break;
         case 'card': hud.banner(e.color === 'red' ? (e.second ? 'SECOND YELLOW' : 'RED CARD') : 'YELLOW CARD', 2, e.id === w.fixed ? 'bad' : 'good', e.id === w.fixed ? 'That was you' : ''); if (e.color === 'red') stadium.ooh(); break;
+        case 'reshape': {
+          // a side down to ten (or nine) reorganises (rules/brawl/reds.js); if it's yours, your new job
+          const ours = e.team === 'home', you2 = youP.state !== 'off' && ours ? `You: ${ROLE[youP.pos].name}` : '';
+          const gk = e.keeper ? `#${w.byId[e.keeper].num} goes in goal  ` : '';
+          setTimeout(() => !done && hud.banner(`${ours ? 'YOU' : 'THEY'}'RE DOWN TO ${e.men}`, 2.4, ours ? 'bad' : 'good', `${gk}${e.formation}${you2 ? `  ·  ${you2}` : ''}`), 2100);
+          if (ours && youP.state === 'off') setTimeout(() => !done && hud.banner('SENT OFF', 9999, 'bad', 'You watch from the touchline\nA: skip to full time'), 4600);
+          break;
+        }
         case 'offside': sfx('whistle'); hud.banner('OFFSIDE', 1.6, e.id === w.fixed ? 'bad' : 'good'); break;
         case 'halftime': sfx('whistle'); setTimeout(() => sfx('whistle'), 350); hud.banner('HALF TIME', 2.8, 'good', `${home.id} ${w.score.home} - ${w.score.away} ${away.id}`); break;
         case 'setpiece': if (e.kind !== 'penalty' && !w.so) hud.banner(NAMES[e.kind], 1.2, 'good', e.taker === w.fixed ? 'Yours: pass or shoot to take it' : ''); break;
@@ -257,7 +265,7 @@ async function boot() {
   canvas.addEventListener('click', () => { if (started && !renderer.xr.isPresenting) controls.desk.lock(); });
 
   // ---- the frame ----
-  let t = 0, draw = true, drop = 0;
+  let t = 0, draw = true, drop = 0, skipping = false;
   const loop = startLoop(renderer, (dt) => {
     t += dt;
     const raw = controls.read();
@@ -272,7 +280,10 @@ async function boot() {
       const it = input(raw, dt);
       speed += (heroScale(w) - speed) * Math.min(1, dt * 2.5);
       const sdt = held ? 0 : dt * speed, n = Math.max(1, Math.ceil(sdt / (1 / 60) - 1e-6)), h = sdt / n;
-      if (!held) for (let i = 0; i < n; i++) { onEvents(stepBrawl(w, it, h)); it.pass = false; it.callMe = false; it.tackle = false; }
+      // sent off: you watch from the touchline; A runs the rest of the match through, 10 s of it a frame
+      if (youP.state === 'off' && (raw.knock || raw.nav.ok)) skipping = true;
+      if (skipping) for (let i = 0; i < 600 && !done; i++) onEvents(stepBrawl(w, {}, 1 / 60).filter(e => e.type === 'fulltime'));
+      else if (!held) for (let i = 0; i < n; i++) { onEvents(stepBrawl(w, it, h)); it.pass = false; it.callMe = false; it.tackle = false; }
     } else if (done) {
       doneT += dt;
       if (doneT > 1 && (raw.knock || raw.nav.ok)) location.reload();                   // A: again

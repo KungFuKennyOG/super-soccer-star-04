@@ -11,6 +11,7 @@ import { dribbleLead } from '../dribble.js';
 import { headAtGoal } from './kicks.js';
 import { inBox } from './fouls.js';
 import { HERO } from './hero.js';
+import { reorganise } from './reds.js';
 
 export function ballStep(w, dt, ev, rnd) {
   const b = w.ball, so = w.phase === 'shootout';
@@ -53,6 +54,8 @@ function goal(w, e, ev, rnd) {
     if (men[0]) w.late = { id: men[0].id, on: sc.id };
   }
   ev.push({ type: 'goal', team, by: w.scorer, own: !(by && by.team === team), speed: e.speed, end: e.end, score: { ...w.score } });
+  // a side that's short rethinks its shape when the score changes (rules/brawl/reds.js)
+  if (w.sentOff) for (const t of ['home', 'away']) if (w.sentOff[t]) { const r = reorganise(w, t); if (r) ev.push(r); }
 }
 
 // Someone takes it: the nearest man on his feet close enough, the ball low and slow enough to control.

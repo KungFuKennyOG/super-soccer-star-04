@@ -13,7 +13,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // goal: the end he's keeping (-1 / 1), when it isn't his side's own (a shoot-out).
 export function keeperStep(w, p, dt, ev, rnd = Math.random, goal = null) {
   const b = w.ball, dir = goal ? -goal : dirOf(w, p.team), line = goal ? goal * w.L : ownLine(w, p.team), end = -dir;
-  if (p.holding) return { x: p.x, z: p.z, speed: 0 };
+  if (p.holding || w.owner === p.id) return { x: p.x, z: p.z, speed: 0 };
   // a shot (or any ball) on its way at his goal
   // (a shot, or anything else hit hard enough to be one; a pass is claimed below instead)
   if (!w.owner && speed3(b) > (w.lastKind === 'shot' ? 7 : 17) && b.vz * end > 0) {
@@ -37,10 +37,17 @@ export function keeperStep(w, p, dt, ev, rnd = Math.random, goal = null) {
   }
   // a loose ball near him that he gets to first
   if (!w.owner && b.y < 1.6) {
-    const d = Math.hypot(b.x - p.x, b.z - p.z), inBox = Math.abs(b.x) < 20 && (b.z - line) * dir < 16.5;
+    const d = Math.hypot(b.x - p.x, b.z - p.z), inBox = Math.abs(b.x) < 20 && (b.z - line) * dir < 16.5 && Math.abs(p.x) < 20 && (p.z - line) * dir < 16.5;
     const nearest = w.players.every(q => q === p || !isUp(q) || Math.hypot(b.x - q.x, b.z - q.z) > d - 0.5);
     if ((inBox || (w.pass && w.pass.to === p.id)) && d < KEEPER.claim && nearest) {
-      if (d < 1.1) { if (w.offside && w.offside.team !== p.team) w.offside = null; p.holding = true; w.owner = p.id; w.lastTeam = p.team; p.holdT = 0; p.save = null; ev.push({ type: 'claim', id: p.id }); }
+      // hands only inside his box, and never from a ball his own side played to him (the back-pass rule):
+      // otherwise he takes it with his feet and plays it on (rules/brawl/sim.js keeperFeet)
+      const back = w.lastTeam === p.team && w.lastKind !== 'shot';
+      if (d < 1.1) {
+        if (w.offside && w.offside.team !== p.team) w.offside = null;
+        w.owner = p.id; w.lastTeam = p.team; p.holdT = 0; p.save = null;
+        if (inBox && !back) { p.holding = true; ev.push({ type: 'claim', id: p.id }); } else { p.holding = false; w.pass = null; ev.push({ type: 'received', id: p.id, feet: true }); }
+      }
       return { x: b.x, z: b.z, speed: RUN.sprint };
     }
   }

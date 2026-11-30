@@ -62,6 +62,7 @@ export const BODY = { y: 0.95, rest: 0.22, bounce: 0.3, slide: 12, down: [1.3, 2
 export const BRAIN = {
   think: 0.22, press: 2, tackleAt: 2.4, aggro: 0.4, lungeRate: 1.2, shootFrom: 24, shootOpen: 30,
   pressured: 3.2, passLook: 0.8, keepHold: 1.1,
+  keepFeet: 0.45, lungeCalm: 0.75, onTrigger: 1.8, second: 0.5, shootFar: 0.06, shootFarP: 0.55,      // plain football: a shot from the edge of the box or a little outside, now and then      // plain football: tackles a second in range; x on a trigger; the second presser
 };
 
 export const KEEPER = { line: 1.2, track: 0.1, reach: 2.4, reachUp: 2.6, react: 0.12, dive: 7.5, claim: 9, catchBelow: 21 };
