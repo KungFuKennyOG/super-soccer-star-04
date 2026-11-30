@@ -10,6 +10,7 @@ import { outOfPlay, startSetPiece } from './setpiece.js';
 import { dribbleLead } from '../dribble.js';
 import { headAtGoal } from './kicks.js';
 import { inBox } from './fouls.js';
+import { HERO } from './hero.js';
 
 export function ballStep(w, dt, ev, rnd) {
   const b = w.ball, so = w.phase === 'shootout';
@@ -64,7 +65,8 @@ function pickup(w, ev, rnd) {
     if (!isUp(p) || p.noBall > 0 || p.line === 'gk' || b.y > (meant ? 1.6 : KICK.pickupUp)) continue;
     if (w.noTouch.t > 0 && w.noTouch.team === p.team) continue;
     const d = Math.hypot(b.x - p.x, b.z - p.z);
-    if (d > (meant ? 1.4 : KICK.pickup) || d >= bd) continue;
+    const guard = w.hero && w.pass && w.pass.to === w.fixed && p.team !== 'home';      // hero mode: a pass to you is hard to cut out
+    if (d > (meant ? 1.4 : guard ? HERO.guard : KICK.pickup) || d >= bd) continue;
     best = p; bd = d;
   }
   if (!best) return;

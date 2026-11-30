@@ -3,6 +3,7 @@ import { KICK, BALL2, GOAL2, CHAOS } from './tuning.js';
 import { dirOf } from './world.js';
 import { isUp } from './hits.js';
 import { snapshot, offsideLine } from './offside.js';
+import { HERO, isHero } from './hero.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -80,6 +81,7 @@ export function bestPass(w, p, aim = null) {
     if (aim) { const al = (dx * aim.x + dz * aim.z) / (d * (Math.hypot(aim.x, aim.z) || 1)); s += al * 5; if (al < 0.2) s -= 6; }
     else s += (dz * dir) * 0.09;
     if (q.line === 'gk') s -= 4;
+    if (isHero(w, q)) s += HERO.passBias;            // hero mode: they play through you
     if (s > bs) { bs = s; best = q; }
   }
   return best;
@@ -91,7 +93,7 @@ export function shotTarget(w, p, power, aimX, held = 0, end = dirOf(w, p.team)) 
   const tx = clamp(aimX, -1, 1) * (GOAL2.halfW - 0.45);
   let h = 0.35 + 1.5 * Math.pow(power, 1.6);
   if (held > KICK.overHold) h = 4 + (held - KICK.overHold) * 10;          // skied
-  return { x: tx, y: h, z: end * w.L, speed: KICK.shot[0] + KICK.shot[1] * power };
+  return { x: tx, y: h, z: end * w.L, speed: (KICK.shot[0] + KICK.shot[1] * power) * (isHero(w, p) ? HERO.shot : 1) };
 }
 
 // A shot at goal (the one his side attacks, or end). sup: a super shot (rules/brawl/chaos.js): flat, very

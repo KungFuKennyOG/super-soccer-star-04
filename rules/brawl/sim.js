@@ -22,6 +22,7 @@ import { stepChaos, dodge, spendOnSuper } from './chaos.js';
 import { CHAOS } from './tuning.js';
 import { strideRate } from '../dribble.js';
 import { callForBall, answerCall } from './fixed.js';
+import { HERO } from './hero.js';
 
 const NONE = { move: { x: 0, z: 0 } };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -134,7 +135,7 @@ function wantOf(w, p, input, dt, ev, rnd, live) {
 // while the other side has a set piece.
 function yours(w, p, it, dt, ev) {
   const mv = it.move || NONE.move, m = Math.min(1, Math.hypot(mv.x, mv.z)), onBall = w.owner === p.id && w.phase === 'play';
-  const top = (onBall ? (it.sprint ? RUN.dribbleSprint : RUN.dribble) : (it.sprint ? RUN.sprint : RUN.run)) * (p.boost > 0 ? CHAOS.dodge.by : 1);
+  const top = (onBall ? (it.sprint ? RUN.dribbleSprint : RUN.dribble) : (it.sprint ? RUN.sprint : RUN.run)) * (p.boost > 0 ? CHAOS.dodge.by : 1) * (w.hero ? HERO.pace : 1);
   const aim = m > 0.2 ? { x: mv.x, z: mv.z } : { x: p.fx, z: p.fz };
   if (w.phase === 'play') {
     const pa = it.passAim || aim;          // VR: the way you look

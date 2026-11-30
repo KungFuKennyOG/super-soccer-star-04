@@ -11,6 +11,7 @@ import { shapeSpot, roleOf, tactics } from './shape.js';
 import { bestPass, passTo, shoot, shotChance } from './kicks.js';
 import { startLunge, isUp } from './hits.js';
 import { answerCall } from './fixed.js';
+import { lookForYou, isHero, HERO } from './hero.js';
 import { planTeam, offBall, onBall, runSpeed } from './team.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -32,7 +33,7 @@ export function think(w, p, dt, ev, rnd = Math.random) {
     const d = dist(p, car);
     // in range: go in (a big one if he's in the mood), from goal-side if there's time
     // (in plain football a defender in his own box is careful: fewer tackles, almost no slides)
-    const care = !w.brawl && inBox(w, p.team, car.x, car.z) ? FOUL.boxCare : 1;
+    const care = (!w.brawl && inBox(w, p.team, car.x, car.z) ? FOUL.boxCare : 1) * (isHero(w, car) ? HERO.lungeOnYou : 1);
     if (d < BRAIN.tackleAt && p.cool <= 0 && rnd() < dt * BRAIN.lungeRate * care) {
       const big = rnd() < (w.brawl ? BRAIN.aggro : 0.2 * care);        // (in plain football a big one is a slide)
       startLunge(p, { x: car.x + car.vx * 0.12 - p.x, z: car.z + car.vz * 0.12 - p.z }, big);
@@ -76,6 +77,8 @@ function carry(w, p, dt, ev, rnd) {
       shoot(w, p, sup ? 1 : 0.45 + rnd() * 0.55, aim, ev, 0, undefined, sup);
       return { x: p.vx, z: p.vz };
     }
+    // hero mode: open and ahead, you're who he looks for (rules/brawl/hero.js)
+    if (lookForYou(w, p, rnd)) { give(w, p, w.byId[w.fixed], ev, rnd); return { x: p.vx, z: p.vz }; }
     // a cross, a one-two, a runner, a direct ball (rules/brawl/team.js)
     if (!w.brawl && onBall(w, p, ev, rnd, near < BRAIN.pressured)) return { x: p.vx, z: p.vz };
     const T = tactics(w, p.team), patient = Math.max(0, -T.tempo);

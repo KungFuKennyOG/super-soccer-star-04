@@ -15,7 +15,7 @@ export const other = team => (team === 'home' ? 'away' : 'home');
 // brawl, where hits send men flying, this much further (1 robust). real: how long the match lasts (s).
 // formations: { home, away } keys of rules/brawl/formations.js FORMATIONS (11 a side; default 4-4-2).
 // tactics: { home, away } (formations.js TACTICS; default all normal). fixed: your slot for the VR game.
-export function createBrawl({ n = 11, chaos = 0, real = CLOCK.real, knockout = false, fixed = null, formations = {}, tactics = {} } = {}) {
+export function createBrawl({ n = 11, chaos = 0, real = CLOCK.real, knockout = false, fixed = null, formations = {}, tactics = {}, hero = false } = {}) {
   const S = SIZES[n] || SIZES[11];
   const shapeFor = team => {
     if (n === 11) { const f = FORMATIONS[formations[team]] || FORMATIONS['4-4-2']; return { slots: f.slots, nums: f.nums, key: FORMATIONS[formations[team]] ? formations[team] : '4-4-2' }; }
@@ -42,7 +42,7 @@ export function createBrawl({ n = 11, chaos = 0, real = CLOCK.real, knockout = f
     w.players.push(p); w.byId[p.id] = p;
   });
   kickoff(w, 'home');
-  if (fixed != null) fixPlayer(w, fixed);
+  if (fixed != null) { fixPlayer(w, fixed); w.hero = !!hero; }        // hero: rules/brawl/hero.js
   return w;
 }
 

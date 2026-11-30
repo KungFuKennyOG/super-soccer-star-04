@@ -19,6 +19,8 @@ export const SHAPE = {
   narrow: 0.75,         // defending, x of the slot
   gap: { mid: 0.2, fwd: 0.3 },     // defending: how far ahead of the line (share) each line may be
   trap: 0.035,          // the trap: the line steps up this much as the ball goes back
+  floor: { def: 0.04, mid: 0.14, fwd: 0.3 },     // nobody deeper than this (share): the midfield at the edge of the box, forwards out for the counter
+  floorHas: { def: 0.13, mid: 0.22, fwd: 0.38 }, // ... and with the ball (building from the back: full backs up and wide)
 };
 
 export const tactics = (w, team) => (w.tactics && w.tactics[team]) || DEFAULT_TACTICS;
@@ -59,7 +61,7 @@ export function shapeSpot(w, p) {
     if (!has) d = Math.min(d, line + (SHAPE.gap[R.line] ?? 0.25) + (R.line === 'fwd' ? T.mentality * 0.04 : 0));      // compact
     if (R.screen && !has) d = Math.min(d, line + 0.09);             // the holding man sits just in front of the line
   }
-  d = Math.max(0.05, Math.min(0.9, d));
+  d = Math.max((has ? SHAPE.floorHas : SHAPE.floor)[R.line] ?? 0.05, Math.min(0.9, d));
   let x = s.x * (has ? R.wide * (1 + T.width * SHAPE.width) : SHAPE.narrow) + b.x * SHAPE.ballX;
   if (R.roam) x += (b.x - x) * R.roam;
   return { x: Math.max(-w.W + 1.5, Math.min(w.W - 1.5, x)), z: ownLine(w, p.team) + dir * d * 2 * w.L };

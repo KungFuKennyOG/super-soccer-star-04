@@ -5,9 +5,9 @@ import { FOUL } from './tuning.js';
 import { dirOf, ownLine } from './world.js';
 
 // t tackles v (who has the ball). big: a sliding tackle. → 'clean' | 'miss' | 'foul'
-export function judgeTackle(t, v, big, rnd = Math.random) {
+export function judgeTackle(t, v, big, rnd = Math.random, k = 1) {      // k: hero mode's edge (rules/brawl/hero.js)
   const behind = (t.x - v.x) * v.fx + (t.z - v.z) * v.fz < -0.25 * Math.hypot(t.x - v.x, t.z - v.z);
-  const win = (big ? FOUL.slideWin : FOUL.win) * (behind ? FOUL.behindWin : 1);
+  const win = Math.min(0.95, (big ? FOUL.slideWin : FOUL.win) * (behind ? FOUL.behindWin : 1) * k);
   if (rnd() < win) return behind && big && rnd() < FOUL.throughBack ? 'foul' : 'clean';
   return rnd() < (big ? FOUL.slideFoul : FOUL.standFoul) ? 'foul' : 'miss';
 }

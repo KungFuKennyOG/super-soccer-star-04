@@ -4,6 +4,7 @@
 // (game/brawl/ragdoll.js) and only reads this to know where he ends up.
 import { HIT, BODY, FOUL, CROWD, CHAOS } from './tuning.js';
 import { judgeTackle } from './fouls.js';
+import { HERO, isHero } from './hero.js';
 
 const up = p => p.state === 'up';
 let uid = 0;
@@ -73,7 +74,7 @@ export function stepHits(w, dt, ev, rnd = Math.random) {
           if (v.id === w.owner && !v.holding && !L.tried) {
             // judged by the referee's rules (rules/brawl/fouls.js): clean, a miss, or a foul (he goes down)
             L.tried = true;
-            const call = judgeTackle(p, v, L.big, rnd);
+            const call = judgeTackle(p, v, L.big, rnd, isHero(w, p) ? HERO.tackleWin : isHero(w, v) ? HERO.tackledWin : 1);
             if (call === 'clean') { tackle(w, p, v, L.big, ev); L.hit = true; L.t = Math.min(L.t, 0.08); }
             else if (call === 'foul') { foulOn(w, p, v, L.big, ev); L.hit = true; L.t = Math.min(L.t, 0.08); }
           } else if (L.big && v.team !== p.team && !L.tried && v.state === 'up') {

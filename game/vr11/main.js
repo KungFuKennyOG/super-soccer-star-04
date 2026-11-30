@@ -20,6 +20,7 @@ import { bestPass } from '../../rules/brawl/kicks.js';
 import { guideSpot, positionOf } from '../../rules/brawl/fixed.js';
 import { formationFor, tacticsFor, TACTIC_LABELS } from '../../rules/brawl/formations.js';
 import { sendRun, setTactic } from '../../rules/brawl/team.js';
+import { heroScale } from '../../rules/brawl/hero.js';
 import { byId, CLUBS, matchKit } from '../../rules/teams.js';
 import { readSetup, showSetup } from './setup.js';
 
@@ -53,7 +54,7 @@ async function boot() {
   const weather = createWeather(scene); weather.set(S.wx); weather.bright?.(stadium.weatherBright);
 
   // the match, with you fixed to your position
-  const w = createBrawl({ n: 11, chaos: 0, real: S.len, fixed: S.pos, formations: { home: S.form, away: formationFor(S.away) }, tactics: { home: S.tactics, away: tacticsFor(S.away) } });
+  const w = createBrawl({ n: 11, chaos: 0, real: S.len, fixed: S.pos, hero: S.hero, formations: { home: S.form, away: formationFor(S.away) }, tactics: { home: S.tactics, away: tacticsFor(S.away) } });
   const pos = positionOf(S.form, S.pos), youP = w.byId[w.fixed];
   const models = dressSides(scene, w, home, away);
   const refModel = dressRef(scene, [home.kit, awayKit]);
@@ -64,7 +65,8 @@ async function boot() {
   const controls = createControls({ renderer, rig, canvas, isPlaying: () => true, onUnlock: () => {} });
   const hands = createHands(renderer, rig); hands.setKit(home.kit);
   const hud = createHud(camera, home, away);
-  const strip = () => `#${youP.num} ${pos.code} · ${S.form} · ${TACTIC_LABELS.mentality[w.tactics.home.mentality + 1]}`;
+  const strip = () => `#${youP.num} ${pos.code} · ${S.form} · ${TACTIC_LABELS.mentality[w.tactics.home.mentality + 1]}${speed > 1.3 ? '  ▶▶' : ''}`;
+  let speed = 1;       // hero mode: dead time runs faster (rules/brawl/hero.js heroScale), eased
 
   // the ring on the grass where your position wants you (X / N hides it), and the gold one under the man a
   // pass would go to
@@ -250,7 +252,8 @@ async function boot() {
     if (started && !done) {
       pointAndSend(raw); mentality(raw);
       const it = input(raw, dt);
-      const n = Math.ceil(dt / (1 / 60) - 1e-6), h = dt / n;
+      speed += (heroScale(w) - speed) * Math.min(1, dt * 2.5);
+      const sdt = dt * speed, n = Math.ceil(sdt / (1 / 60) - 1e-6), h = sdt / n;
       for (let i = 0; i < n; i++) { onEvents(stepBrawl(w, it, h)); it.pass = false; it.callMe = false; it.tackle = false; }
     } else if (done) {
       doneT += dt;
@@ -263,14 +266,14 @@ async function boot() {
     const hx = raw.vr ? camera.position.x * c + camera.position.z * s : 0, hz = raw.vr ? -camera.position.x * s + camera.position.z * c : 0;
     rig.position.set(youP.x - hx, 0, youP.z - hz);
 
-    view.update(dt, t);
+    view.update(dt * speed, t);        // (animation at the sim's pace, fast-forward included)
     you.root.visible = you.shadow.visible = false;
     // your boots face where you run, else where you look
     placeModel(feet, youP);
     const sp = Math.hypot(youP.vx, youP.vz);
     feet.root.rotation.y = sp > 0.5 ? Math.atan2(youP.vx, youP.vz) : Math.atan2(look.x, look.z);
     feet.root.visible = feet.shadow.visible = youP.state === 'up' || youP.state === 'getup';
-    animate(feet, youP, dt, t, false, false, w.ball, w.owner === w.fixed && !youP.holding);
+    animate(feet, youP, dt * speed, t, false, false, w.ball, w.owner === w.fixed && !youP.holding);
 
     const g = guideSpot(w);
     guide.visible = showGuide && !!g && w.phase === 'play' && Math.hypot(g.x - youP.x, g.z - youP.z) > 2.5;

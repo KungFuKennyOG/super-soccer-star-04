@@ -25,6 +25,7 @@ export function readSetup() {
     len: Math.max(60, +(q.get('len') || 480)),
     wx: ['rain', 'snow'].includes(q.get('wx')) ? q.get('wx') : 'clear',
     scale: Math.max(0.5, Math.min(1, +(q.get('scale') || 1))),
+    hero: q.get('hero') !== '0',
     play: q.has('play'),
   };
 }
@@ -71,10 +72,12 @@ export function showSetup(s) {
   for (const [label, secs] of LENGTHS) opt($('sLen'), secs, label);
   $('sLen').value = LENGTHS.some(([, x]) => x === s.len) ? s.len : 480;
   $('sWx').value = s.wx;
+  $('sStyle').value = s.hero ? '1' : '0';
   $('sGo').onclick = () => {
     const q = new URLSearchParams({ home: $('sHome').value, away: $('sAway').value, form: $('sForm').value, pos: $('sPos').value, len: $('sLen').value, wx: $('sWx').value });
     for (const k of TACTICS) q.set(SHORT[k], $(`t_${k}`).value);
     q.set('trap', $('t_trap').value);
+    q.set('hero', $('sStyle').value);
     if (s.scale !== 1) q.set('scale', s.scale);
     q.set('play', 1);
     location.href = `${location.pathname}?${q}`;

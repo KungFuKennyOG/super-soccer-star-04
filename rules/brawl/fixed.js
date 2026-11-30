@@ -4,11 +4,12 @@
 //   createBrawl({ n: 11, fixed: 9 })   you are home slot 9 for the whole match
 import { isUp } from './hits.js';
 import { passTo } from './kicks.js';
-import { dirOf } from './world.js';
+import { dirOf, ownLine } from './world.js';
 import { shapeSpot, roleOf } from './shape.js';
 import { offBall } from './team.js';
 import { offsideLine } from './offside.js';
 import { positionsFor } from './formations.js';
+import { HERO } from './hero.js';
 
 export const FIXED = {
   callFor: 1.8,       // s a call stays live
@@ -44,7 +45,7 @@ export function answerCall(w, p, ev) {
   const you = w.byId[w.fixed];
   if (!you || !isUp(you)) return false;
   const d = Math.hypot(you.x - p.x, you.z - p.z);
-  if (d < FIXED.near || d > FIXED.far) return false;
+  if (d < FIXED.near || d > (w.hero ? HERO.callFar : FIXED.far)) return false;
   passTo(w, p, you, ev);
   w.callT = 0;
   ev.push({ type: 'answered', id: p.id, to: you.id });
@@ -61,8 +62,12 @@ export function guideSpot(w) {
   if (ob && ob.why !== 'give' && ob.why !== 'cover') return { x: ob.x, z: ob.z, why: ob.why };
   let s = shapeSpot(w, you);
   const dir = dirOf(w, you.team), car = w.owner && w.byId[w.owner];
+  // hero mode: a forward stays up for the ball out when they have it (40% of the way up, not 30%)
+  if (w.hero && roleOf(you).run && !(car && car.team === you.team)) { const d = (s.z - ownLine(w, you.team)) * dir; if (d < 0.4 * 2 * w.L) s = { x: s.x, z: ownLine(w, you.team) + dir * 0.4 * 2 * w.L }; }
   if (car && car.team === you.team) {
     if (roleOf(you).run) s = { x: s.x, z: s.z + dir * FIXED.run };
+    // hero mode: a forward waits on the last man's shoulder, for the ball in behind (rules/brawl/hero.js)
+    if (w.hero && roleOf(you).run) s = { x: s.x, z: dir * Math.max(offsideLine(w, you.team) - 1, s.z * dir) };
     const line = offsideLine(w, you.team) - 0.6;
     if (s.z * dir > line && s.z * dir > 0) s = { x: s.x, z: line * dir };
   }
