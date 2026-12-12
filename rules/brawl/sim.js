@@ -49,7 +49,7 @@ export function stepBrawl(w, input = NONE, dt = 1 / 60, rnd = Math.random) {
     if (p.kicked) { p.kicked.t += dt; if (p.kicked.t > 0.5) p.kicked = null; }
     if (!isUp(p)) { p.stride += dt * strideRate(Math.hypot(p.vx, p.vz)); continue; }
     p.sprint = false;
-    move(p, wantOf(w, p, input, dt, ev, rnd, live), dt);
+    move(p, wantOf(w, p, input, dt, ev, rnd, live), dt, w.brawl ? RUN.accel : p.id === w.fixed ? RUN.real.accelYou : RUN.real.accel);
   }
 
   stepHits(w, dt, ev, rnd);
@@ -137,7 +137,8 @@ function wantOf(w, p, input, dt, ev, rnd, live) {
 // while the other side has a set piece.
 function yours(w, p, it, dt, ev) {
   const mv = it.move || NONE.move, m = Math.min(1, Math.hypot(mv.x, mv.z)), onBall = w.owner === p.id && w.phase === 'play';
-  const top = (onBall ? (it.sprint ? RUN.dribbleSprint : RUN.dribble) : (it.sprint ? RUN.sprint : RUN.run)) * (p.boost > 0 ? CHAOS.dodge.by : 1) * (w.hero ? HERO.pace : 1);
+  const Y = w.brawl ? { run: RUN.run, dribble: RUN.dribble } : RUN.real.you;
+  const top = (onBall ? (it.sprint ? RUN.dribbleSprint : Y.dribble) : (it.sprint ? RUN.sprint : Y.run)) * (p.boost > 0 ? CHAOS.dodge.by : 1) * (w.hero ? HERO.pace : 1);
   const aim = m > 0.2 ? { x: mv.x, z: mv.z } : { x: p.fx, z: p.fz };
   if (w.phase === 'play') {
     const pa = it.passAim || aim;          // VR: the way you look
@@ -188,9 +189,9 @@ function whistle(w, e, ev, rnd) {
   startSetPiece(w, call.kind, on.team, spot, ev);
 }
 
-function move(p, want, dt) {
+function move(p, want, dt, accel = RUN.accel) {
   p.sprint = !!want.sprint;
-  const ax = want.x - p.vx, az = want.z - p.vz, a = Math.hypot(ax, az), k = Math.min(1, RUN.accel * dt / (a || 1));
+  const ax = want.x - p.vx, az = want.z - p.vz, a = Math.hypot(ax, az), k = Math.min(1, accel * dt / (a || 1));
   if (!p.lunge) { p.vx += ax * k; p.vz += az * k; }
   if (p.stun > 0) { p.vx *= 0.5; p.vz *= 0.5; }
   p.x += p.vx * dt; p.z += p.vz * dt;
@@ -232,8 +233,9 @@ function separate(w) {
   for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
     const a = ps[i], c = ps[j], dx = c.x - a.x, dz = c.z - a.z, d = Math.hypot(dx, dz);
     if (d > 0.62 || d < 1e-4) continue;
-    const k = (0.62 - d) / 2 / d;
-    a.x -= dx * k; a.z -= dz * k; c.x += dx * k; c.z += dz * k;
+    // in VR (w.fixed) nobody shoves you: the other man steps round you, or your view would jolt
+    const k = (0.62 - d) / 2 / d, ka = c.id === w.fixed ? 2 * k : a.id === w.fixed ? 0 : k, kc = a.id === w.fixed ? 2 * k : c.id === w.fixed ? 0 : k;
+    a.x -= dx * ka; a.z -= dz * ka; c.x += dx * kc; c.z += dz * kc;
   }
   for (const p of ps) { p.x = Math.max(-w.W - 2, Math.min(w.W + 2, p.x)); p.z = Math.max(-w.L - 2.5, Math.min(w.L + 2.5, p.z)); }
 }

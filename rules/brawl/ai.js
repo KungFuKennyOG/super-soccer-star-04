@@ -58,13 +58,20 @@ export function think(w, p, dt, ev, rnd = Math.random) {
   }
   // a run he's been sent on, a one-two, covering for you, marking, an overlap (rules/brawl/team.js)
   const ob = offBall(w, p);
-  if (ob) return toward(p, ob, runSpeed(dist(p, ob), ob.sprint), ob.sprint);
+  if (ob) {
+    if (w.brawl || ob.sprint) return toward(p, ob, runSpeed(dist(p, ob), ob.sprint), ob.sprint);
+    // (a forward keeping level with their line has to move when it does)
+    const keep = ob.why === 'shoulder' || ob.why === 'check';
+    return toward(p, ob, keep || dist(p, ob) > RUN.real.far / 2 ? RUN.real.run : RUN.real.jog, false, keep ? 1.5 : RUN.real.ease * 1.5);
+  }
   // in shape (a forward on his side's ball runs in rules/brawl/support.js; in the brawl as before)
   let s = shapeSpot(w, p);
   if (w.brawl && car && car.team === p.team && roleOf(p).run) s = { x: s.x, z: s.z + dir * 6 };
   // stay onside: never further up than the second-last man of theirs (or the ball)
   if (car && car.team === p.team) { const line = offsideLine(w, p.team) - 0.6; if (s.z * dir > line && s.z * dir > 0) s = { x: s.x, z: line * dir }; }
-  return toward(p, s, dist(p, s) > 8 ? RUN.run : RUN.jog, false);
+  // (plain football: he walks or jogs back into shape, quicker the further off it he is)
+  if (w.brawl) return toward(p, s, dist(p, s) > 8 ? RUN.run : RUN.jog, false);
+  return toward(p, s, dist(p, s) > RUN.real.far ? RUN.real.run : RUN.real.jog, false, RUN.real.ease);
 }
 
 // The man on the ball.
@@ -125,10 +132,10 @@ function give(w, p, q, ev, rnd) {
 }
 
 // A velocity toward t, easing in as he arrives.
-export function toward(p, t, top, sprint) {
+export function toward(p, t, top, sprint, ease = 2.2) {
   const dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz);
   if (d < 0.25) return { x: 0, z: 0 };
-  const sp = Math.min(top, d * 2.2);
+  const sp = Math.min(top, d * ease);
   return { x: dx / d * sp, z: dz / d * sp, sprint: sprint && sp > RUN.run * 0.9 };
 }
 

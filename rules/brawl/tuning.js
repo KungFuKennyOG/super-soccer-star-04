@@ -29,6 +29,11 @@ export const RUN = {
   dribble: 5.6, dribbleSprint: 7.2,        // on it
   accel: 22, turn: 14,
   gk: 5.5,
+  // plain football (not the brawl), from match tracking: men in shape walk and jog toward their spot (speed
+  // grows with how far off it they are, `ease` m/s per m), only the play itself is run at; starts and stops
+  // take a moment (accel m/s/s; real high accelerations are 3 m/s/s and up, peaks about 7)
+  real: { ease: 0.55, accel: 7.5, accelYou: 10, jog: 3.4, run: 5.2, far: 18,
+    you: { run: 5.0, dribble: 4.6 } },      // your stick without sprint (it was 6.4, 5.6 on the ball); sprint unchanged
 };
 
 // Passing and shooting. A ground pass is paced to arrive at about `arrive` m/s; a shot's speed is

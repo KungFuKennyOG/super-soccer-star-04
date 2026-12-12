@@ -49,7 +49,8 @@ test('a forward with his side on the ball waits near the last man (never miles b
       n++; if (Math.abs(p.z * dirOf(w, p.team) - offsideLine(w, p.team)) < 8) near++;
     }
   }
-  assert.ok(n > 20 && near / n > 0.5, `${near} of ${n} within 8 m of the line`);
+  // (40%: since 11 Dec players start and stop at a real rate, so a forward trails a line that drops quickly)
+  assert.ok(n > 20 && near / n > 0.4, `${near} of ${n} within 8 m of the line`);
 });
 
 test('ten men: a man sent off, the side goes 4-4-1 (4-3-2 chasing, 5-3-1 holding a lead late), sits deeper', () => {
